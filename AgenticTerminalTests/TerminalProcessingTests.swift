@@ -64,15 +64,47 @@ final class TerminalProcessingTests: XCTestCase {
     func testActivityClassifierDetectsBlockedFailureOnce() {
         let classifier = TerminalActivityClassifier()
 
-        XCTAssertEqual(classifier.classify("MCP startup incomplete"), .blocked("Session appears blocked or failed."))
+        XCTAssertEqual(classifier.classify("MCP startup incomplete"), .blocked("Blocked: MCP startup incomplete"))
         XCTAssertEqual(classifier.classify("MCP startup incomplete"), .output)
     }
 
     func testActivityClassifierDetectsInputNeededOnce() {
         let classifier = TerminalActivityClassifier()
 
-        XCTAssertEqual(classifier.classify("Do you want to proceed? y/n"), .attention("Session is waiting for input."))
+        XCTAssertEqual(
+            classifier.classify("Do you want to proceed? y/n"),
+            .attention("Needs input: Do you want to proceed? y/n")
+        )
         XCTAssertEqual(classifier.classify("Do you want to proceed? y/n"), .output)
+    }
+
+    func testActivityClassifierUsesMostRelevantPromptLine() {
+        let classifier = TerminalActivityClassifier()
+
+        let event = classifier.classify("""
+        Building context...
+        Tool request pending
+        Do you want to allow Edit on AgenticTerminal/Core/TerminalRuntime.swift?
+        """)
+
+        XCTAssertEqual(
+            event,
+            .attention("Needs input: Do you want to allow Edit on AgenticTerminal/Core/TerminalRuntime.swift?")
+        )
+    }
+
+    func testActivityClassifierTruncatesLongNotificationContext() {
+        let classifier = TerminalActivityClassifier()
+        let longPath = String(repeating: "NestedDirectory/", count: 14)
+
+        let event = classifier.classify("Error: failed to write /tmp/\(longPath)output.log")
+
+        guard case .blocked(let message) = event else {
+            return XCTFail("Expected blocked event")
+        }
+        XCTAssertTrue(message.hasPrefix("Blocked: Error: failed to write /tmp/NestedDirectory/"))
+        XCTAssertLessThanOrEqual(message.count, 153)
+        XCTAssertTrue(message.hasSuffix("..."))
     }
 
     func testActivityClassifierTreatsNormalOutputAsOutput() {

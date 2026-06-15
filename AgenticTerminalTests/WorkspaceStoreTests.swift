@@ -331,7 +331,7 @@ final class WorkspaceStoreTests: XCTestCase {
 
         XCTAssertEqual(store.workspace.sessions[0].status, .needsInput)
         XCTAssertEqual(store.workspace.sessions[0].unreadCount, 1)
-        XCTAssertEqual(store.workspace.sessions[0].lastNotification, "Session is waiting for input.")
+        XCTAssertEqual(store.workspace.sessions[0].lastNotification, "Needs input: Do you want to proceed?")
         XCTAssertEqual(store.waitingSessions.map(\.id), [session.id])
     }
 
@@ -345,7 +345,7 @@ final class WorkspaceStoreTests: XCTestCase {
 
         XCTAssertEqual(store.workspace.sessions[0].status, .blocked)
         XCTAssertEqual(store.workspace.sessions[0].unreadCount, 1)
-        XCTAssertEqual(store.workspace.sessions[0].lastNotification, "Session appears blocked or failed.")
+        XCTAssertEqual(store.workspace.sessions[0].lastNotification, "Blocked: error: command failed")
     }
 
     func testRuntimeOutputEventUpdatesActivityWithoutPersistingAttention() async {

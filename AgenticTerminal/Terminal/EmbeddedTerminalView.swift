@@ -139,6 +139,12 @@ final class PTYProcess: @unchecked Sendable {
     private var isTerminating = false
     private let readQueue = DispatchQueue(label: "agentic-terminal.pty.read", qos: .userInitiated)
 
+    var processGroupID: pid_t? {
+        lock.lock()
+        defer { lock.unlock() }
+        return childPID > 0 ? childPID : nil
+    }
+
     init(session: TerminalSession, onOutput: @escaping @Sendable ([UInt8]) -> Void, onExit: @escaping @Sendable () -> Void = {}) {
         self.session = session
         self.onOutput = onOutput

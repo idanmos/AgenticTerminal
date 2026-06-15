@@ -9,6 +9,7 @@ final class WorkspaceStore {
     var selectedSessionID: TerminalSession.ID?
     var layout: WorkspaceLayout = .focus
     var lastErrorMessage: String?
+    var sessionMetadata: [TerminalSession.ID: WorkspaceMetadata] = [:]
 
     /// Closed sessions kept for undo (oldest first, most-recent last), capped at `maxRecentlyClosed`.
     private(set) var recentlyClosed: [TerminalSession] = []
@@ -37,6 +38,7 @@ final class WorkspaceStore {
         if requestNotifications {
             requestNotificationPermission()
         }
+        workspace.sessions.forEach { refreshMetadata(for: $0) }
     }
 
     var canReopenClosedSession: Bool { !recentlyClosed.isEmpty }
@@ -91,6 +93,40 @@ final class WorkspaceStore {
         selectedSessionID = session.id
         layout = .focus
         persist()
+        refreshMetadata(for: session)
+    }
+
+    func addIsolatedAgentSession(profile: SessionProfile) {
+        guard profile.isAgent else {
+            lastErrorMessage = "Isolated workspaces are available for agent profiles."
+            return
+        }
+
+        Task {
+            do {
+                let worktree = try await GitWorkspaceInspector.createWorktree(
+                    from: workspace.rootPath,
+                    profile: profile
+                )
+                let session = TerminalSession(
+                    title: "\(profile.rawValue) Isolated",
+                    cwd: worktree,
+                    profile: profile,
+                    status: .running
+                )
+                workspace.sessions.append(session)
+                let runtime = makeRuntime(for: session)
+                runtimes[session.id] = runtime
+                runtime.startIfNeeded()
+                selectedSessionID = session.id
+                layout = .focus
+                lastErrorMessage = nil
+                persist()
+                refreshMetadata(for: session)
+            } catch {
+                lastErrorMessage = "Could not create isolated workspace: \(error.localizedDescription)"
+            }
+        }
     }
 
     func update(_ session: TerminalSession) {
@@ -207,6 +243,7 @@ final class WorkspaceStore {
         if workspace.sessions.isEmpty {
             layout = .focus
         }
+        sessionMetadata.removeValue(forKey: sessionID)
 
         // Kill the child process and write the workspace to disk off the critical path:
         // signalling the PTY and the atomic file write must never block the UI.
@@ -255,11 +292,13 @@ final class WorkspaceStore {
         lastErrorMessage = nil
         clearAttention(for: session.id)
         persist()
+        refreshMetadata(for: session)
     }
 
     func selectSession(_ session: TerminalSession) {
         selectedSessionID = session.id
         clearAttention(for: session.id)
+        refreshMetadata(for: session)
     }
 
     /// Selects a session and enlarges it into the single-pane focus layout - the action behind
@@ -348,6 +387,7 @@ final class WorkspaceStore {
         let previousActivity = workspace.sessions[index].lastActivityAt
         if previousActivity == nil || now.timeIntervalSince(previousActivity ?? now) > 1 {
             workspace.sessions[index].lastActivityAt = now
+            refreshMetadata(for: workspace.sessions[index])
         }
 
         switch event {
@@ -368,6 +408,16 @@ final class WorkspaceStore {
         }
 
         persist()
+    }
+
+    func refreshMetadata(for session: TerminalSession) {
+        Task {
+            let metadata = await GitWorkspaceInspector.inspect(
+                cwd: session.cwd,
+                processGroupID: runtimes[session.id]?.processGroupID
+            )
+            sessionMetadata[session.id] = metadata
+        }
     }
 
     private func persist() {

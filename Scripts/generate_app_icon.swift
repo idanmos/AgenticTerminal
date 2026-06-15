@@ -103,15 +103,15 @@ func drawIconCanvas(size: CGFloat) {
 
     let scale = size / 1024
     let canvas = NSRect(x: 0, y: 0, width: size, height: size)
-    let iconRect = canvas.insetBy(dx: 86 * scale, dy: 86 * scale)
-    let cornerRadius = 172 * scale
+    let iconRect = canvas.insetBy(dx: 88 * scale, dy: 88 * scale)
+    let cornerRadius = 190 * scale
 
     let context = NSGraphicsContext.current?.cgContext
     context?.saveGState()
     context?.setShadow(
-        offset: CGSize(width: 0, height: -28 * scale),
-        blur: 54 * scale,
-        color: color(0, 0, 0, 0.46).cgColor
+        offset: CGSize(width: 0, height: -24 * scale),
+        blur: 48 * scale,
+        color: color(0, 0, 0, 0.30).cgColor
     )
 
     let backgroundPath = NSBezierPath(
@@ -123,146 +123,87 @@ func drawIconCanvas(size: CGFloat) {
 
     NSGradient(
         colors: [
-            color(56, 58, 59),
-            color(24, 25, 27),
-            color(9, 10, 12)
+            color(31, 126, 240),
+            color(18, 102, 222)
         ]
     )?.draw(in: iconRect, angle: 90)
-
-    NSGradient(
-        colors: [
-            color(255, 255, 255, 0.18),
-            color(255, 255, 255, 0.04),
-            color(255, 255, 255, 0)
-        ]
-    )?.draw(
-        in: NSRect(
-            x: iconRect.minX + 30 * scale,
-            y: iconRect.midY + 54 * scale,
-            width: iconRect.width - 60 * scale,
-            height: iconRect.height * 0.42
-        ),
-        angle: 90
-    )
 
     context?.restoreGState()
 
     context?.saveGState()
-    let aiGlowRect = NSRect(
-        x: iconRect.midX - 34 * scale,
-        y: iconRect.minY + 84 * scale,
-        width: iconRect.width * 0.70,
-        height: iconRect.height * 0.70
-    )
     NSBezierPath(
         roundedRect: iconRect,
         xRadius: cornerRadius,
         yRadius: cornerRadius
     ).addClip()
-    NSBezierPath(ovalIn: aiGlowRect).addClip()
     NSGradient(
         colors: [
-            color(38, 151, 255, 0.34),
-            color(111, 228, 255, 0.08),
-            color(0, 0, 0, 0)
+            color(255, 255, 255, 0.16),
+            color(255, 255, 255, 0.02)
         ]
-    )?.draw(in: aiGlowRect, angle: 34)
-    context?.restoreGState()
-
-    let topInset = iconRect.insetBy(dx: 44 * scale, dy: 46 * scale)
-    drawRoundedRect(
-        NSRect(
-            x: topInset.minX,
-            y: topInset.maxY - 92 * scale,
-            width: topInset.width,
-            height: 78 * scale
+    )?.draw(
+        in: NSRect(
+            x: iconRect.minX,
+            y: iconRect.midY,
+            width: iconRect.width,
+            height: iconRect.height / 2
         ),
-        radius: 34 * scale,
-        fill: color(255, 255, 255, 0.055)
+        angle: 90
     )
-
-    drawTerminalGlyph(
-        ">_",
-        at: CGPoint(x: 240 * scale, y: 340 * scale),
-        size: 194 * scale,
-        color: color(238, 242, 244, 0.96)
-    )
-
-    context?.saveGState()
-    context?.setShadow(
-        offset: CGSize(width: 0, height: 0),
-        blur: 24 * scale,
-        color: color(91, 196, 255, 0.75).cgColor
-    )
-
-    let nodes = [
-        CGPoint(x: 628 * scale, y: 650 * scale),
-        CGPoint(x: 736 * scale, y: 700 * scale),
-        CGPoint(x: 804 * scale, y: 608 * scale),
-        CGPoint(x: 718 * scale, y: 542 * scale),
-        CGPoint(x: 618 * scale, y: 524 * scale)
-    ]
-
-    let links = [
-        (0, 1),
-        (1, 2),
-        (2, 3),
-        (3, 4),
-        (4, 0),
-        (0, 3),
-        (1, 3)
-    ]
-
-    for link in links {
-        drawLine(
-            from: nodes[link.0],
-            to: nodes[link.1],
-            width: 11 * scale,
-            color: color(75, 177, 255, 0.48)
-        )
-    }
-
-    for (index, node) in nodes.enumerated() {
-        let radius = (index == 2 ? 22 : 18) * scale
-        drawCircle(
-            center: node,
-            radius: radius,
-            fill: color(118, 220, 255, index == 2 ? 1 : 0.94),
-            stroke: color(255, 255, 255, 0.62),
-            strokeWidth: 3 * scale
-        )
-    }
     context?.restoreGState()
 
     context?.saveGState()
     context?.setShadow(
         offset: CGSize(width: 0, height: 0),
-        blur: 18 * scale,
-        color: color(76, 168, 255, 0.55).cgColor
+        blur: 10 * scale,
+        color: color(0, 48, 120, 0.20).cgColor
     )
+
+    let terminalRect = NSRect(
+        x: 244 * scale,
+        y: 314 * scale,
+        width: 536 * scale,
+        height: 396 * scale
+    )
+    drawRoundedRect(
+        terminalRect,
+        radius: 54 * scale,
+        fill: color(255, 255, 255)
+    )
+
+    drawRoundedRect(
+        terminalRect.insetBy(dx: 26 * scale, dy: 26 * scale),
+        radius: 36 * scale,
+        fill: color(18, 102, 222)
+    )
+
     drawLine(
-        from: CGPoint(x: 352 * scale, y: 296 * scale),
-        to: CGPoint(x: 548 * scale, y: 296 * scale),
-        width: 18 * scale,
-        color: color(96, 201, 255, 0.94)
+        from: CGPoint(x: terminalRect.minX + 58 * scale, y: terminalRect.maxY - 92 * scale),
+        to: CGPoint(x: terminalRect.maxX - 58 * scale, y: terminalRect.maxY - 92 * scale),
+        width: 10 * scale,
+        color: color(255, 255, 255, 0.28)
     )
+
+    let chevron = NSBezierPath()
+    chevron.move(to: CGPoint(x: 382 * scale, y: 556 * scale))
+    chevron.line(to: CGPoint(x: 486 * scale, y: 482 * scale))
+    chevron.line(to: CGPoint(x: 382 * scale, y: 408 * scale))
+    chevron.lineWidth = 46 * scale
+    chevron.lineCapStyle = .round
+    chevron.lineJoinStyle = .round
+    color(255, 255, 255).setStroke()
+    chevron.stroke()
+
     context?.restoreGState()
 
     let highlight = NSBezierPath(
-        roundedRect: iconRect.insetBy(dx: 11 * scale, dy: 11 * scale),
-        xRadius: cornerRadius - 11 * scale,
-        yRadius: cornerRadius - 11 * scale
+        roundedRect: iconRect.insetBy(dx: 10 * scale, dy: 10 * scale),
+        xRadius: cornerRadius - 10 * scale,
+        yRadius: cornerRadius - 10 * scale
     )
-    highlight.lineWidth = 5 * scale
-    color(255, 255, 255, 0.13).setStroke()
+    highlight.lineWidth = 4 * scale
+    color(255, 255, 255, 0.16).setStroke()
     highlight.stroke()
-
-    drawRoundedRectStroke(
-        iconRect,
-        radius: cornerRadius,
-        color: color(0, 0, 0, 0.26),
-        width: 5 * scale
-    )
 }
 
 func renderIconPNG(size: Int) -> Data {

@@ -59,6 +59,17 @@ struct CommandPaletteView: View {
                             dismiss()
                         }
                     }
+
+                    ForEach(filteredProfiles.filter(\.isAgent)) { profile in
+                        paletteRow(
+                            title: "\(profile.rawValue) in Isolated Workspace",
+                            subtitle: "Create a branch + Git worktree, then launch",
+                            icon: "square.stack.3d.up"
+                        ) {
+                            store.addIsolatedAgentSession(profile: profile)
+                            dismiss()
+                        }
+                    }
                 }
 
                 Section("Focus") {

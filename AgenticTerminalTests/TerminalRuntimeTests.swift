@@ -46,7 +46,7 @@ final class TerminalRuntimeTests: XCTestCase {
 
         runtime.consumeOutput("permission denied")
 
-        XCTAssertEqual(events, [.blocked("Session appears blocked or failed.")])
+        XCTAssertEqual(events, [.blocked("Blocked: permission denied")])
     }
 
     func testScrollbackTrimsLargeOutput() {

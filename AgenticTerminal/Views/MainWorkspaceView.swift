@@ -44,10 +44,35 @@ private struct HeaderView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+
+                    if let summary = store.sessionMetadata[session.id]?.summary {
+                        Label(summary, systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(.quaternary, in: Capsule())
+                    }
+                }
+                .contextMenu {
+                    Button("Reveal Working Directory in Finder") {
+                        LocalPathResolver.revealInFinder(session.cwd)
+                    }
+
+                    Button("Copy Working Directory Path") {
+                        LocalPathResolver.copyPath(session.cwd)
+                    }
                 }
             }
 
             Spacer()
+
+            if let message = store.lastErrorMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+            }
 
             Picker("Layout", selection: $store.layout) {
                 ForEach(WorkspaceLayout.allCases) { layout in

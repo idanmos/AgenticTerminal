@@ -145,4 +145,43 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(WorkspaceLayout.focus.id, "Focus")
         XCTAssertEqual(WorkspaceLayout.grid.id, "Active")
     }
+
+    func testWorkspaceMetadataSummaryCombinesBranchDirtyStateAndPorts() {
+        let clean = WorkspaceMetadata(gitRoot: nil, branch: "main", isDirty: false, listeningPorts: [])
+        let dirtyWithPorts = WorkspaceMetadata(gitRoot: nil, branch: "feature/login", isDirty: true, listeningPorts: [3000, 8080])
+        let portsOnly = WorkspaceMetadata(gitRoot: nil, branch: nil, isDirty: false, listeningPorts: [5173])
+
+        XCTAssertEqual(clean.summary, "main")
+        XCTAssertEqual(dirtyWithPorts.summary, "feature/login * · :3000 :8080")
+        XCTAssertEqual(portsOnly.summary, ":5173")
+    }
+
+    func testAppAppearanceColorSchemeMapping() {
+        XCTAssertNil(AppAppearance.system.colorScheme)
+        XCTAssertEqual(AppAppearance.light.colorScheme, .light)
+        XCTAssertEqual(AppAppearance.dark.colorScheme, .dark)
+        XCTAssertEqual(AppAppearance(rawValue: "system"), .system)
+        XCTAssertEqual(AppAppearance.storageKey, "appAppearance")
+    }
+
+    func testLocalPathResolverFindsRelativeExistingPath() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let nested = root
+            .appendingPathComponent("Sources", isDirectory: true)
+            .appendingPathComponent("Feature.swift")
+        try FileManager.default.createDirectory(
+            at: nested.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try "content".write(to: nested, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let resolved = LocalPathResolver.firstExistingPath(
+            in: "Needs input: approve edit Sources/Feature.swift:12",
+            relativeTo: root
+        )
+
+        XCTAssertEqual(resolved?.standardizedFileURL, nested.standardizedFileURL)
+    }
 }

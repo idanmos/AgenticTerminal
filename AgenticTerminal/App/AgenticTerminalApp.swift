@@ -3,12 +3,18 @@ import SwiftUI
 @main
 struct AgenticTerminalApp: App {
     @State private var store = Self.makeStore()
+    @AppStorage(AppAppearance.storageKey) private var appearanceRawValue = AppAppearance.system.rawValue
+
+    private var appearance: AppAppearance {
+        AppAppearance(rawValue: appearanceRawValue) ?? .system
+    }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(store)
                 .frame(minWidth: 1080, minHeight: 680)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .windowStyle(.titleBar)
         .commands {
@@ -61,6 +67,11 @@ struct AgenticTerminalApp: App {
                     .disabled(!selectedSession.isActive)
                 }
             }
+        }
+
+        Settings {
+            SettingsView()
+                .preferredColorScheme(appearance.colorScheme)
         }
     }
 

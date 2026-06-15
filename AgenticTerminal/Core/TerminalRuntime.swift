@@ -30,6 +30,10 @@ final class TerminalRuntime: ObservableObject, Identifiable {
     private let activityClassifier = TerminalActivityClassifier()
     private var scrollbackUTF16Length = 0
 
+    var processGroupID: pid_t? {
+        process?.processGroupID
+    }
+
     init(session: TerminalSession) {
         self.id = session.id
         self.session = session
@@ -286,12 +290,13 @@ final class TerminalOutputSanitizer {
 
 final class TerminalActivityClassifier {
     private var lastAttentionSignature: String?
+    private let maxMessageLength = 140
 
     func classify(_ text: String) -> TerminalRuntimeEvent {
-        let normalized = text
+        let normalizedLines = normalizedLines(from: text)
+        let normalized = normalizedLines
+            .joined(separator: " ")
             .lowercased()
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\r", with: " ")
 
         if containsAny(normalized, needles: [
             "permission denied",
@@ -301,7 +306,19 @@ final class TerminalActivityClassifier {
             "blocked",
             "mcp startup incomplete"
         ]) {
-            return deduplicated(.blocked("Session appears blocked or failed."))
+            return deduplicated(.blocked(message(
+                prefix: "Blocked",
+                fallback: "Session appears blocked or failed.",
+                lines: normalizedLines,
+                matching: [
+                    "permission denied",
+                    "command not found",
+                    "failed",
+                    "error:",
+                    "blocked",
+                    "mcp startup incomplete"
+                ]
+            )))
         }
 
         if containsAny(normalized, needles: [
@@ -315,7 +332,22 @@ final class TerminalActivityClassifier {
             "y/n",
             "yes/no"
         ]) {
-            return deduplicated(.attention("Session is waiting for input."))
+            return deduplicated(.attention(message(
+                prefix: "Needs input",
+                fallback: "Session is waiting for input.",
+                lines: normalizedLines,
+                matching: [
+                    "continue?",
+                    "approve",
+                    "allow",
+                    "press enter",
+                    "waiting for input",
+                    "do you want to",
+                    "proceed?",
+                    "y/n",
+                    "yes/no"
+                ]
+            )))
         }
 
         return .output
@@ -323,6 +355,41 @@ final class TerminalActivityClassifier {
 
     private func containsAny(_ text: String, needles: [String]) -> Bool {
         needles.contains { text.contains($0) }
+    }
+
+    private func normalizedLines(from text: String) -> [String] {
+        text
+            .replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: .newlines)
+            .map {
+                $0
+                    .replacingOccurrences(of: "\t", with: " ")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .filter { !$0.isEmpty }
+    }
+
+    private func message(
+        prefix: String,
+        fallback: String,
+        lines: [String],
+        matching needles: [String]
+    ) -> String {
+        guard let line = lines.last(where: { line in
+            let normalized = line.lowercased()
+            return needles.contains { normalized.contains($0) }
+        }) else {
+            return fallback
+        }
+
+        let excerpt = truncated(line)
+        return excerpt.isEmpty ? fallback : "\(prefix): \(excerpt)"
+    }
+
+    private func truncated(_ text: String) -> String {
+        guard text.count > maxMessageLength else { return text }
+        let endIndex = text.index(text.startIndex, offsetBy: maxMessageLength)
+        return String(text[..<endIndex]).trimmingCharacters(in: .whitespacesAndNewlines) + "..."
     }
 
     private func deduplicated(_ event: TerminalRuntimeEvent) -> TerminalRuntimeEvent {

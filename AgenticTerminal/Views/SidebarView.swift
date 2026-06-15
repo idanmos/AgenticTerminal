@@ -40,6 +40,10 @@ struct SidebarView: View {
 
                             Divider()
 
+                            PathActionButtons(session: session)
+
+                            Divider()
+
                             Button("Close", role: .destructive) {
                                 store.requestCloseSession(session)
                             }
@@ -69,7 +73,23 @@ struct SidebarView: View {
 
             Section("Agents") {
                 ForEach(SessionProfile.allCases.filter(\.isAgent)) { profile in
-                    launcherButton(profile)
+                    Menu {
+                        Button {
+                            store.addSession(profile: profile)
+                        } label: {
+                            Label("Launch in Current Workspace", systemImage: profile.systemImage)
+                        }
+
+                        Button {
+                            store.addIsolatedAgentSession(profile: profile)
+                        } label: {
+                            Label("Launch in Isolated Git Worktree", systemImage: "square.stack.3d.up")
+                        }
+                        .help("Creates a new branch and Git worktree, then starts \(profile.rawValue) there.")
+                    } label: {
+                        Label(profile.rawValue, systemImage: profile.systemImage)
+                    }
+                    .menuStyle(.borderlessButton)
                 }
             }
         }
@@ -94,6 +114,7 @@ struct SidebarView: View {
 }
 
 private struct SessionRow: View {
+    @Environment(WorkspaceStore.self) private var store
     let session: TerminalSession
 
     var body: some View {
@@ -109,6 +130,13 @@ private struct SessionRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+
+                if let summary = store.sessionMetadata[session.id]?.summary {
+                    Label(summary, systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
             }
 
             Spacer()
@@ -143,6 +171,34 @@ private struct SessionRow: View {
             return .red
         case .exited:
             return .secondary
+        }
+    }
+}
+
+private struct PathActionButtons: View {
+    let session: TerminalSession
+
+    private var mentionedPath: URL? {
+        LocalPathResolver.firstExistingPath(in: session.lastNotification, relativeTo: session.cwd)
+    }
+
+    var body: some View {
+        Button("Reveal Working Directory in Finder") {
+            LocalPathResolver.revealInFinder(session.cwd)
+        }
+
+        Button("Copy Working Directory Path") {
+            LocalPathResolver.copyPath(session.cwd)
+        }
+
+        if let mentionedPath {
+            Button("Reveal Mentioned Path in Finder") {
+                LocalPathResolver.revealInFinder(mentionedPath)
+            }
+
+            Button("Copy Mentioned Path") {
+                LocalPathResolver.copyPath(mentionedPath)
+            }
         }
     }
 }
