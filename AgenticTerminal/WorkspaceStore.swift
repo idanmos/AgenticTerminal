@@ -1,0 +1,421 @@
+import Foundation
+import Observation
+import UserNotifications
+
+@MainActor
+@Observable
+final class WorkspaceStore {
+    var workspace = Workspace.sample
+    var selectedSessionID: TerminalSession.ID?
+    var layout: WorkspaceLayout = .focus
+    var lastErrorMessage: String?
+
+    /// Closed sessions kept for undo (oldest first, most-recent last), capped at `maxRecentlyClosed`.
+    private(set) var recentlyClosed: [TerminalSession] = []
+    /// Non-nil while a "close a busy session?" confirmation dialog should be shown for this session.
+    var pendingCloseConfirmation: TerminalSession?
+    /// Whether closing a busy (running / waiting / blocked) session prompts for confirmation.
+    var confirmsBusyClose: Bool
+
+    static let maxRecentlyClosed = 10
+    @ObservationIgnored private static let suppressBusyCloseKey = "suppressBusyCloseConfirmation"
+
+    @ObservationIgnored private var runtimes: [TerminalSession.ID: TerminalRuntime] = [:]
+    @ObservationIgnored private let persistenceURL: URL
+
+    init(
+        workspace initialWorkspace: Workspace = .sample,
+        persistenceURL: URL = WorkspaceStore.makePersistenceURL(),
+        requestNotifications: Bool = true,
+        confirmsBusyClose: Bool? = nil
+    ) {
+        self.persistenceURL = persistenceURL
+        self.confirmsBusyClose = confirmsBusyClose
+            ?? !UserDefaults.standard.bool(forKey: Self.suppressBusyCloseKey)
+        workspace = Self.loadWorkspace(from: persistenceURL) ?? initialWorkspace
+        selectedSessionID = workspace.sessions.first?.id
+        if requestNotifications {
+            requestNotificationPermission()
+        }
+    }
+
+    var canReopenClosedSession: Bool { !recentlyClosed.isEmpty }
+
+#if DEBUG
+    /// An in-memory store seeded with sample sessions, for SwiftUI previews. Never touches the
+    /// real workspace file and never requests notification permission.
+    static var preview: WorkspaceStore {
+        WorkspaceStore(
+            workspace: .sample,
+            persistenceURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("AgenticTerminalPreviews", isDirectory: true)
+                .appendingPathComponent("workspace.json"),
+            requestNotifications: false,
+            confirmsBusyClose: false
+        )
+    }
+#endif
+
+    var selectedSession: TerminalSession? {
+        guard let selectedSessionID else { return workspace.sessions.first }
+        return workspace.sessions.first { $0.id == selectedSessionID } ?? workspace.sessions.first
+    }
+
+    var activeSessions: [TerminalSession] {
+        workspace.sessions.filter(\.isActive)
+    }
+
+    var waitingSessions: [TerminalSession] {
+        workspace.sessions.filter(\.needsAttention)
+    }
+
+    func clearAttentionAfterViewUpdate(for sessionID: TerminalSession.ID) {
+        DispatchQueue.main.async { [weak self] in
+            self?.clearAttention(for: sessionID)
+        }
+    }
+
+    func addSession(profile: SessionProfile) {
+        let session = TerminalSession(
+            title: profile.rawValue,
+            cwd: workspace.rootPath,
+            profile: profile,
+            status: profile == .custom ? .ready : .running
+        )
+        workspace.sessions.append(session)
+        let runtime = makeRuntime(for: session)
+        runtimes[session.id] = runtime
+        if profile != .custom {
+            runtime.startIfNeeded()
+        }
+        selectedSessionID = session.id
+        layout = .focus
+        persist()
+    }
+
+    func update(_ session: TerminalSession) {
+        guard let index = workspace.sessions.firstIndex(where: { $0.id == session.id }) else { return }
+        workspace.sessions[index] = session
+        runtimes[session.id]?.update(session: session)
+        persist()
+    }
+
+    func runtime(for session: TerminalSession) -> TerminalRuntime {
+        if let runtime = runtimes[session.id] {
+            runtime.update(session: session)
+            return runtime
+        }
+
+        let runtime = makeRuntime(for: session)
+        runtimes[session.id] = runtime
+        return runtime
+    }
+
+    /// Entry point for every close affordance. Routes a busy session through a confirmation
+    /// prompt (unless suppressed); idle sessions close immediately.
+    func requestCloseSession(_ session: TerminalSession) {
+        if confirmsBusyClose && session.isActive {
+            pendingCloseConfirmation = session
+        } else {
+            closeSession(session)
+        }
+    }
+
+    func confirmPendingClose(suppressFuturePrompts: Bool = false) {
+        if suppressFuturePrompts {
+            confirmsBusyClose = false
+            UserDefaults.standard.set(true, forKey: Self.suppressBusyCloseKey)
+        }
+        guard let session = pendingCloseConfirmation else { return }
+        pendingCloseConfirmation = nil
+        closeSession(session)
+    }
+
+    func cancelPendingClose() {
+        pendingCloseConfirmation = nil
+    }
+
+    /// Re-adds the most recently closed session (cmux-style undo). If it was active when closed,
+    /// the underlying process is relaunched in its original working directory.
+    @discardableResult
+    func reopenLastClosedSession() -> TerminalSession? {
+        guard let session = recentlyClosed.popLast() else { return nil }
+
+        guard !workspace.sessions.contains(where: { $0.id == session.id }) else {
+            selectSession(session)
+            layout = .focus
+            return session
+        }
+
+        let shouldRestart = session.isActive
+        var restored = session
+        restored.status = .ready
+        restored.unreadCount = 0
+        restored.lastNotification = nil
+
+        workspace.sessions.append(restored)
+        runtimes[restored.id] = makeRuntime(for: restored)
+        selectedSessionID = restored.id
+        layout = .focus
+
+        if shouldRestart {
+            markRunning(restored)
+        } else {
+            persist()
+        }
+        return restored
+    }
+
+    /// Opens a new session that mirrors an existing one's profile, working directory, and command.
+    func duplicateSession(_ session: TerminalSession) {
+        let copy = TerminalSession(
+            title: session.title,
+            cwd: session.cwd,
+            profile: session.profile,
+            status: session.profile == .custom ? .ready : .running,
+            customCommand: session.customCommand
+        )
+        workspace.sessions.append(copy)
+        let runtime = makeRuntime(for: copy)
+        runtimes[copy.id] = runtime
+        if copy.profile != .custom {
+            runtime.startIfNeeded()
+        }
+        selectedSessionID = copy.id
+        layout = .focus
+        persist()
+    }
+
+    func closeSession(_ session: TerminalSession) {
+        let sessionID = session.id
+
+        if pendingCloseConfirmation?.id == sessionID {
+            pendingCloseConfirmation = nil
+        }
+        recordRecentlyClosed(session)
+
+        // Detach the runtime and drop the session from the view model synchronously,
+        // on the same run-loop turn as the tap, so the card disappears immediately.
+        let runtime = runtimes.removeValue(forKey: sessionID)
+        minimizedSessionIDs.remove(sessionID)
+        workspace.sessions.removeAll { $0.id == sessionID }
+
+        if selectedSessionID == sessionID {
+            selectedSessionID = workspace.sessions.first?.id
+        }
+
+        if workspace.sessions.isEmpty {
+            layout = .focus
+        }
+
+        // Kill the child process and write the workspace to disk off the critical path:
+        // signalling the PTY and the atomic file write must never block the UI.
+        let snapshot = workspace
+        let url = persistenceURL
+        Task.detached(priority: .utility) { [weak self] in
+            await runtime?.terminate()
+            do {
+                try WorkspaceStore.writeWorkspace(snapshot, to: url)
+            } catch {
+                await MainActor.run {
+                    self?.lastErrorMessage = "Could not save workspace: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+    private func recordRecentlyClosed(_ session: TerminalSession) {
+        var snapshot = session
+        snapshot.unreadCount = 0
+        snapshot.lastNotification = nil
+        recentlyClosed.removeAll { $0.id == session.id }
+        recentlyClosed.append(snapshot)
+        if recentlyClosed.count > Self.maxRecentlyClosed {
+            recentlyClosed.removeFirst(recentlyClosed.count - Self.maxRecentlyClosed)
+        }
+    }
+
+    func markSelectedSessionRunning() {
+        guard let session = selectedSession else { return }
+        markRunning(session)
+    }
+
+    func markRunning(_ session: TerminalSession) {
+        if session.profile == .custom && session.embeddedCommand.isEmpty {
+            lastErrorMessage = "Configure a custom command before starting this session."
+            return
+        }
+
+        var launchedSession = session
+        launchedSession.status = .running
+        launchedSession.lastLaunchedAt = Date()
+        update(launchedSession)
+        runtime(for: session).startIfNeeded()
+        selectedSessionID = session.id
+        lastErrorMessage = nil
+        clearAttention(for: session.id)
+        persist()
+    }
+
+    func selectSession(_ session: TerminalSession) {
+        selectedSessionID = session.id
+        clearAttention(for: session.id)
+    }
+
+    /// Selects a session and enlarges it into the single-pane focus layout - the action behind
+    /// the green "zoom" traffic-light and a double-click on a session card's title bar.
+    func focusSession(_ session: TerminalSession) {
+        selectSession(session)
+        layout = .focus
+    }
+
+    /// Sessions currently collapsed to the bottom dock (not terminated - just hidden).
+    var minimizedSessionIDs: Set<TerminalSession.ID> = []
+
+    /// Active sessions shown in the grid, excluding the ones collapsed into the dock.
+    var visibleActiveSessions: [TerminalSession] {
+        activeSessions.filter { !minimizedSessionIDs.contains($0.id) }
+    }
+
+    /// Sessions currently sitting in the bottom dock, newest first.
+    var minimizedSessions: [TerminalSession] {
+        workspace.sessions.filter { minimizedSessionIDs.contains($0.id) }
+    }
+
+    /// Collapses a session to the dock (the yellow traffic-light). The process keeps running.
+    func minimizeSession(_ session: TerminalSession) {
+        minimizedSessionIDs.insert(session.id)
+        if selectedSessionID == session.id {
+            selectedSessionID = activeSessions.first { !minimizedSessionIDs.contains($0.id) }?.id
+        }
+        if layout == .focus {
+            layout = .grid
+        }
+    }
+
+    /// Restores a docked session back into the grid and selects it.
+    func restoreSession(_ session: TerminalSession) {
+        minimizedSessionIDs.remove(session.id)
+        selectSession(session)
+    }
+
+    func jumpToNextWaitingSession() {
+        guard let session = waitingSessions.first else { return }
+        selectedSessionID = session.id
+        layout = .focus
+        clearAttention(for: session.id)
+    }
+
+    func sendInterrupt(to session: TerminalSession) {
+        runtime(for: session).writeIfRunning("\u{3}")
+    }
+
+    func clearAttention(for sessionID: TerminalSession.ID) {
+        guard let index = workspace.sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        workspace.sessions[index].unreadCount = 0
+        workspace.sessions[index].lastNotification = nil
+        if workspace.sessions[index].status == .needsInput || workspace.sessions[index].status == .blocked {
+            workspace.sessions[index].status = runtimes[sessionID]?.isRunning == true ? .running : .ready
+        }
+        persist()
+    }
+
+    private func makeRuntime(for session: TerminalSession) -> TerminalRuntime {
+        let runtime = TerminalRuntime(session: session)
+        runtime.onRunningStateChange = { [weak self, sessionID = session.id] isRunning in
+            Task { @MainActor in
+                guard let self else { return }
+                guard let index = self.workspace.sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+                self.workspace.sessions[index].status = isRunning ? .running : .exited
+                if isRunning {
+                    self.workspace.sessions[index].lastLaunchedAt = Date()
+                }
+                self.persist()
+            }
+        }
+        runtime.onActivity = { [weak self, sessionID = session.id] event in
+            Task { @MainActor in
+                self?.handleRuntimeEvent(event, for: sessionID)
+            }
+        }
+        return runtime
+    }
+
+    private func handleRuntimeEvent(_ event: TerminalRuntimeEvent, for sessionID: TerminalSession.ID) {
+        guard let index = workspace.sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+
+        let now = Date()
+        let previousActivity = workspace.sessions[index].lastActivityAt
+        if previousActivity == nil || now.timeIntervalSince(previousActivity ?? now) > 1 {
+            workspace.sessions[index].lastActivityAt = now
+        }
+
+        switch event {
+        case .output:
+            return
+        case .attention(let message):
+            workspace.sessions[index].status = .needsInput
+            workspace.sessions[index].unreadCount += 1
+            workspace.sessions[index].lastNotification = message
+            if selectedSessionID != sessionID {
+                deliverNotification(title: workspace.sessions[index].title, body: message)
+            }
+        case .blocked(let message):
+            workspace.sessions[index].status = .blocked
+            workspace.sessions[index].unreadCount += 1
+            workspace.sessions[index].lastNotification = message
+            deliverNotification(title: workspace.sessions[index].title, body: message)
+        }
+
+        persist()
+    }
+
+    private func persist() {
+        do {
+            try Self.writeWorkspace(workspace, to: persistenceURL)
+        } catch {
+            lastErrorMessage = "Could not save workspace: \(error.localizedDescription)"
+        }
+    }
+
+    /// Nonisolated so it can run from a background task without hopping back to the main actor.
+    /// `Workspace` is a Codable value type, so the caller passes an immutable snapshot.
+    nonisolated static func writeWorkspace(_ workspace: Workspace, to url: URL) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let data = try JSONEncoder().encode(workspace)
+        try data.write(to: url, options: .atomic)
+    }
+
+    private static func loadWorkspace(from url: URL) -> Workspace? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Workspace.self, from: data)
+    }
+
+    private static func makePersistenceURL() -> URL {
+        let baseURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return baseURL
+            .appendingPathComponent("AgenticTerminal", isDirectory: true)
+            .appendingPathComponent("workspace.json")
+    }
+
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private func deliverNotification(title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request)
+    }
+}

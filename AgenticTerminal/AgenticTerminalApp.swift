@@ -1,0 +1,83 @@
+import SwiftUI
+
+@main
+struct AgenticTerminalApp: App {
+    @State private var store = Self.makeStore()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environment(store)
+                .frame(minWidth: 1080, minHeight: 680)
+        }
+        .windowStyle(.titleBar)
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button("New Terminal Session") {
+                    store.addSession(profile: .terminal)
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+
+                Button("New Claude Code Session") {
+                    store.addSession(profile: .claudeCode)
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+
+                Button("New Codex Session") {
+                    store.addSession(profile: .codex)
+                }
+                .keyboardShortcut("x", modifiers: [.command, .shift])
+
+                Button("New Gemini Session") {
+                    store.addSession(profile: .gemini)
+                }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+
+                Divider()
+
+                Button("Reopen Closed Session") {
+                    store.reopenLastClosedSession()
+                }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(!store.canReopenClosedSession)
+            }
+
+            CommandMenu("Agentic Terminal") {
+                Button("Jump to Waiting Session") {
+                    store.jumpToNextWaitingSession()
+                }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
+
+                if let selectedSession = store.selectedSession {
+                    Button("Duplicate \(selectedSession.title)") {
+                        store.duplicateSession(selectedSession)
+                    }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+
+                    Button("Send Interrupt to \(selectedSession.title)") {
+                        store.sendInterrupt(to: selectedSession)
+                    }
+                    .keyboardShortcut(".", modifiers: [.control])
+                    .disabled(!selectedSession.isActive)
+                }
+            }
+        }
+    }
+
+    private static func makeStore() -> WorkspaceStore {
+        if ProcessInfo.processInfo.environment["AGENTIC_TERMINAL_UI_TESTING"] == "1" {
+            let persistenceURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("AgenticTerminalUITests", isDirectory: true)
+                .appendingPathComponent("workspace.json")
+            try? FileManager.default.removeItem(at: persistenceURL)
+            return WorkspaceStore(
+                workspace: .uiTesting,
+                persistenceURL: persistenceURL,
+                requestNotifications: false,
+                confirmsBusyClose: false
+            )
+        }
+
+        return WorkspaceStore()
+    }
+}
