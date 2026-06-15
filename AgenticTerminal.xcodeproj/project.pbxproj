@@ -7,21 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		7AE0000000000000000003 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000002 /* SwiftTerm */; };
-		7A1000112DFF000100000001 /* AgenticTerminalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000012DFF000100000001 /* AgenticTerminalApp.swift */; };
-		7A1000122DFF000100000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000022DFF000100000001 /* ContentView.swift */; };
-		7AD000002DFF000100000001 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC000002DFF000100000001 /* SidebarView.swift */; };
-		7AD001002DFF000100000001 /* CommandPaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC001002DFF000100000001 /* CommandPaletteView.swift */; };
-		7AD002002DFF000100000001 /* MainWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC002002DFF000100000001 /* MainWorkspaceView.swift */; };
-		7AD003002DFF000100000001 /* TerminalWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC003002DFF000100000001 /* TerminalWorkspaceView.swift */; };
-		7AD004002DFF000100000001 /* SessionGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC004002DFF000100000001 /* SessionGridView.swift */; };
-		7AD005002DFF000100000001 /* WindowControlButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC005002DFF000100000001 /* WindowControlButton.swift */; };
-		7AD006002DFF000100000001 /* SessionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AC006002DFF000100000001 /* SessionDetailView.swift */; };
-		7A1000132DFF000100000001 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000032DFF000100000001 /* Models.swift */; };
-		7A1000142DFF000100000001 /* WorkspaceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000042DFF000100000001 /* WorkspaceStore.swift */; };
-		7A1000162DFF000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A1000062DFF000100000001 /* Assets.xcassets */; };
-		7A1000182DFF000100000001 /* EmbeddedTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000072DFF000100000001 /* EmbeddedTerminalView.swift */; };
-		7A1000192DFF000100000001 /* TerminalRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1000082DFF000100000001 /* TerminalRuntime.swift */; };
 		7A2000022DFF000200000001 /* WorkspaceStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000012DFF000200000001 /* WorkspaceStoreTests.swift */; };
 		7A2000122DFF000400000001 /* TerminalProcessingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000112DFF000400000001 /* TerminalProcessingTests.swift */; };
 		7A2000142DFF000400000001 /* ModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000132DFF000400000001 /* ModelsTests.swift */; };
@@ -29,6 +14,7 @@
 		7A2000182DFF000700000001 /* TerminalRuntimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000172DFF000700000001 /* TerminalRuntimeTests.swift */; };
 		7A20001A2DFF000800000001 /* ContentViewRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000192DFF000800000001 /* ContentViewRenderTests.swift */; };
 		7A3000022DFF000300000001 /* ActiveSessionCloseUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */; };
+		7AE0000000000000000003 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000002 /* SwiftTerm */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,20 +35,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		7A1000012DFF000100000001 /* AgenticTerminalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgenticTerminalApp.swift; sourceTree = "<group>"; };
-		7A1000022DFF000100000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		7AC000002DFF000100000001 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
-		7AC001002DFF000100000001 /* CommandPaletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandPaletteView.swift; sourceTree = "<group>"; };
-		7AC002002DFF000100000001 /* MainWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWorkspaceView.swift; sourceTree = "<group>"; };
-		7AC003002DFF000100000001 /* TerminalWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalWorkspaceView.swift; sourceTree = "<group>"; };
-		7AC004002DFF000100000001 /* SessionGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionGridView.swift; sourceTree = "<group>"; };
-		7AC005002DFF000100000001 /* WindowControlButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowControlButton.swift; sourceTree = "<group>"; };
-		7AC006002DFF000100000001 /* SessionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDetailView.swift; sourceTree = "<group>"; };
-		7A1000032DFF000100000001 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		7A1000042DFF000100000001 /* WorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStore.swift; sourceTree = "<group>"; };
-		7A1000062DFF000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		7A1000072DFF000100000001 /* EmbeddedTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedTerminalView.swift; sourceTree = "<group>"; };
-		7A1000082DFF000100000001 /* TerminalRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalRuntime.swift; sourceTree = "<group>"; };
 		7A1000172DFF000100000001 /* AgenticTerminal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgenticTerminal.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A1000A12DFF000500000001 /* AgenticTerminal.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = AgenticTerminal.xctestplan; sourceTree = "<group>"; };
 		7A2000012DFF000200000001 /* WorkspaceStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStoreTests.swift; sourceTree = "<group>"; };
@@ -75,6 +47,14 @@
 		7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSessionCloseUITests.swift; sourceTree = "<group>"; };
 		7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AgenticTerminalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		7A1000312DFF000100000001 /* AgenticTerminal */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AgenticTerminal;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		7A1000202DFF000100000001 /* Frameworks */ = {
@@ -113,25 +93,14 @@
 			);
 			sourceTree = "<group>";
 		};
-		7A1000312DFF000100000001 /* AgenticTerminal */ = {
+		7A1000322DFF000100000001 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				7A1000012DFF000100000001 /* AgenticTerminalApp.swift */,
-				7A1000022DFF000100000001 /* ContentView.swift */,
-				7AC000002DFF000100000001 /* SidebarView.swift */,
-				7AC001002DFF000100000001 /* CommandPaletteView.swift */,
-				7AC002002DFF000100000001 /* MainWorkspaceView.swift */,
-				7AC003002DFF000100000001 /* TerminalWorkspaceView.swift */,
-				7AC004002DFF000100000001 /* SessionGridView.swift */,
-				7AC005002DFF000100000001 /* WindowControlButton.swift */,
-				7AC006002DFF000100000001 /* SessionDetailView.swift */,
-				7A1000032DFF000100000001 /* Models.swift */,
-				7A1000042DFF000100000001 /* WorkspaceStore.swift */,
-				7A1000082DFF000100000001 /* TerminalRuntime.swift */,
-				7A1000072DFF000100000001 /* EmbeddedTerminalView.swift */,
-				7A1000062DFF000100000001 /* Assets.xcassets */,
+				7A1000172DFF000100000001 /* AgenticTerminal.app */,
+				7A2000032DFF000200000001 /* AgenticTerminalTests.xctest */,
+				7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */,
 			);
-			path = AgenticTerminal;
+			name = Products;
 			sourceTree = "<group>";
 		};
 		7A2000042DFF000200000001 /* AgenticTerminalTests */ = {
@@ -155,16 +124,6 @@
 			path = AgenticTerminalUITests;
 			sourceTree = "<group>";
 		};
-		7A1000322DFF000100000001 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				7A1000172DFF000100000001 /* AgenticTerminal.app */,
-				7A2000032DFF000200000001 /* AgenticTerminalTests.xctest */,
-				7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -180,10 +139,13 @@
 			);
 			dependencies = (
 			);
+			fileSystemSynchronizedGroups = (
+				7A1000312DFF000100000001 /* AgenticTerminal */,
+			);
+			name = AgenticTerminal;
 			packageProductDependencies = (
 				7AE0000000000000000002 /* SwiftTerm */,
 			);
-			name = AgenticTerminal;
 			productName = AgenticTerminal;
 			productReference = 7A1000172DFF000100000001 /* AgenticTerminal.app */;
 			productType = "com.apple.product-type.application";
@@ -226,25 +188,6 @@
 		};
 /* End PBXNativeTarget section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		7AE0000000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.13.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		7AE0000000000000000002 /* SwiftTerm */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 7AE0000000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
-			productName = SwiftTerm;
-		};
-/* End XCSwiftPackageProductDependency section */
-
 /* Begin PBXProject section */
 		7A1000002DFF000100000001 /* Project object */ = {
 			isa = PBXProject;
@@ -274,10 +217,10 @@
 				Base,
 			);
 			mainGroup = 7A1000302DFF000100000001;
+			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				7AE0000000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 			);
-			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7A1000322DFF000100000001 /* Products */;
 			projectDirPath = "";
@@ -295,7 +238,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7A1000162DFF000100000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -320,19 +262,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7A1000112DFF000100000001 /* AgenticTerminalApp.swift in Sources */,
-				7A1000122DFF000100000001 /* ContentView.swift in Sources */,
-				7AD000002DFF000100000001 /* SidebarView.swift in Sources */,
-				7AD001002DFF000100000001 /* CommandPaletteView.swift in Sources */,
-				7AD002002DFF000100000001 /* MainWorkspaceView.swift in Sources */,
-				7AD003002DFF000100000001 /* TerminalWorkspaceView.swift in Sources */,
-				7AD004002DFF000100000001 /* SessionGridView.swift in Sources */,
-				7AD005002DFF000100000001 /* WindowControlButton.swift in Sources */,
-				7AD006002DFF000100000001 /* SessionDetailView.swift in Sources */,
-				7A1000132DFF000100000001 /* Models.swift in Sources */,
-				7A1000142DFF000100000001 /* WorkspaceStore.swift in Sources */,
-				7A1000192DFF000100000001 /* TerminalRuntime.swift in Sources */,
-				7A1000182DFF000100000001 /* EmbeddedTerminalView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -672,6 +601,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7AE0000000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.13.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7AE0000000000000000002 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7AE0000000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 7A1000002DFF000100000001 /* Project object */;
 }
