@@ -276,6 +276,16 @@ private struct SessionRemoteDetailView: View {
                 .padding(.vertical, 8)
             }
 
+            Section {
+                NavigationLink {
+                    RemoteTerminalScreen(session: session)
+                } label: {
+                    Label("Live terminal", systemImage: "terminal")
+                }
+            } footer: {
+                Text("Mirror this session's screen live, and type into it.")
+            }
+
             if let notification = session.lastNotification {
                 Section("Needs attention") {
                     Text(notification)

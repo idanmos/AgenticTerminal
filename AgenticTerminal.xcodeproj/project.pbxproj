@@ -15,6 +15,7 @@
 		7A20001A2DFF000800000001 /* ContentViewRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000192DFF000800000001 /* ContentViewRenderTests.swift */; };
 		7A3000022DFF000300000001 /* ActiveSessionCloseUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */; };
 		7AE0000000000000000003 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000002 /* SwiftTerm */; };
+		7AE0000000000000000005 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000004 /* SwiftTerm */; };
 		7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
 		7B4000120000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
 		7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
@@ -35,6 +36,8 @@
 		7B5000820000000000000001 /* WatchSessionList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000810000000000000001 /* WatchSessionList.swift */; };
 		7B5000840000000000000001 /* WatchSessionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000830000000000000001 /* WatchSessionRow.swift */; };
 		7B5000860000000000000001 /* WatchSessionDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000850000000000000001 /* WatchSessionDetail.swift */; };
+		7B4000280000000000000001 /* RemoteTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000270000000000000001 /* RemoteTerminalView.swift */; };
+		7B40002A0000000000000001 /* RemoteTerminalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000290000000000000001 /* RemoteTerminalScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -83,6 +86,8 @@
 		7B5000810000000000000001 /* WatchSessionList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionList.swift; sourceTree = "<group>"; };
 		7B5000830000000000000001 /* WatchSessionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionRow.swift; sourceTree = "<group>"; };
 		7B5000850000000000000001 /* WatchSessionDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionDetail.swift; sourceTree = "<group>"; };
+		7B4000270000000000000001 /* RemoteTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminalView.swift; sourceTree = "<group>"; };
+		7B4000290000000000000001 /* RemoteTerminalScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminalScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -133,6 +138,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7AE0000000000000000005 /* SwiftTerm in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -199,6 +205,8 @@
 				7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */,
 				7B4000150000000000000001 /* RemoteControlClient.swift */,
 				7B4000170000000000000001 /* RemoteRootView.swift */,
+				7B4000270000000000000001 /* RemoteTerminalView.swift */,
+				7B4000290000000000000001 /* RemoteTerminalScreen.swift */,
 				7B4000250000000000000001 /* WatchBridge.swift */,
 				7B40001B0000000000000001 /* Info.plist */,
 				7B4000190000000000000001 /* Assets.xcassets */,
@@ -305,6 +313,7 @@
 			);
 			name = AgenticTerminalRemote;
 			packageProductDependencies = (
+				7AE0000000000000000004 /* SwiftTerm */,
 			);
 			productName = AgenticTerminalRemote;
 			productReference = 7B4000010000000000000001 /* AgenticTerminalRemote.app */;
@@ -466,6 +475,8 @@
 				7B4000180000000000000001 /* RemoteRootView.swift in Sources */,
 				7B4000260000000000000001 /* WatchBridge.swift in Sources */,
 				7B5000270000000000000001 /* RemoteCrypto.swift in Sources */,
+				7B4000280000000000000001 /* RemoteTerminalView.swift in Sources */,
+				7B40002A0000000000000001 /* RemoteTerminalScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -930,6 +941,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		7AE0000000000000000002 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7AE0000000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+		7AE0000000000000000004 /* SwiftTerm */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 7AE0000000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
 			productName = SwiftTerm;

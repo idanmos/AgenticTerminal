@@ -62,6 +62,20 @@ final class RemoteControlClient: NSObject, ObservableObject {
         workspace = nil
     }
 
+    /// Set by the live-terminal view to receive raw output bytes for the session it is showing.
+    /// `(sessionID, bytes)` - the view filters to the session it cares about.
+    var onOutput: ((UUID, Data) -> Void)?
+
+    /// Start mirroring a session's terminal output (the Mac replays scrollback, then streams live).
+    func subscribeOutput(sessionID: UUID) {
+        send(.subscribeOutput(sessionID: sessionID))
+    }
+
+    /// Stop mirroring a session's output.
+    func unsubscribeOutput(sessionID: UUID) {
+        send(.unsubscribeOutput(sessionID: sessionID))
+    }
+
     func send(_ command: RemoteCommand) {
         guard !session.connectedPeers.isEmpty else {
             lastMessage = "Connect to your Mac first."
@@ -156,6 +170,8 @@ extension RemoteControlClient: MCSessionDelegate {
                     lastMessage = message
                 case .accepted(let message):
                     lastMessage = message
+                case .output(let sessionID, let data):
+                    onOutput?(sessionID, data)
                 }
             } catch {
                 lastMessage = "Could not read Mac update."

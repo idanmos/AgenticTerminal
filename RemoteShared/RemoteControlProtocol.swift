@@ -101,12 +101,19 @@ enum RemoteCommand: Codable, Hashable {
     case reopenLastClosed
     case sendInput(sessionID: UUID, text: String)
     case rename(sessionID: UUID, title: String)
+    /// Start streaming a session's raw terminal output to this client (for the live mirror).
+    case subscribeOutput(sessionID: UUID)
+    /// Stop streaming a session's output.
+    case unsubscribeOutput(sessionID: UUID)
 }
 
 enum RemoteEvent: Codable, Hashable {
     case snapshot(RemoteWorkspaceSnapshot)
     case error(String)
     case accepted(String)
+    /// Raw terminal bytes for a subscribed session. The first chunk after subscribing is the
+    /// full scrollback replay; subsequent chunks are live increments. `Data` is base64 in JSON.
+    case output(sessionID: UUID, data: Data)
 }
 
 extension RemoteSessionSnapshot {

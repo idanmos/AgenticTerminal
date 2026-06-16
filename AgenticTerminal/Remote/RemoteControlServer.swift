@@ -17,6 +17,8 @@ final class RemoteControlServer: NSObject {
     @ObservationIgnored private let encoder = JSONEncoder()
     @ObservationIgnored private let decoder = JSONDecoder()
     @ObservationIgnored private var cryptoKey: SymmetricKey?
+    /// Per-peer live-output subscription: which session it is watching and the runtime observer token.
+    @ObservationIgnored private var outputSubscriptions: [MCPeerID: (sessionID: UUID, token: UUID)] = [:]
 
     /// Whether end-to-end encryption is active for this session.
     var isEncrypted: Bool { cryptoKey != nil }
@@ -51,6 +53,7 @@ final class RemoteControlServer: NSObject {
     }
 
     func stop() {
+        for peerID in outputSubscriptions.keys { unsubscribeOutput(for: peerID) }
         advertiser?.stopAdvertisingPeer()
         session?.disconnect()
         advertiser = nil
@@ -177,6 +180,39 @@ final class RemoteControlServer: NSObject {
             store.update(session)
             send(.accepted("Renamed to \(trimmed)."), to: [peerID])
             broadcastSnapshot()
+
+        case .subscribeOutput(let sessionID):
+            subscribeOutput(sessionID: sessionID, for: peerID)
+
+        case .unsubscribeOutput:
+            unsubscribeOutput(for: peerID)
+        }
+    }
+
+    /// Attaches a raw-output observer for the requested session and streams bytes to this peer.
+    /// `addRawObserver` replays the current scrollback immediately, so the phone reconstructs the
+    /// full screen before live increments arrive.
+    private func subscribeOutput(sessionID: UUID, for peerID: MCPeerID) {
+        guard let store, let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
+            send(.error("Session not found."), to: [peerID])
+            return
+        }
+        unsubscribeOutput(for: peerID)
+
+        let runtime = store.runtime(for: session)
+        let token = runtime.addRawObserver { [weak self] bytes in
+            let data = Data(bytes)
+            Task { @MainActor in
+                self?.send(.output(sessionID: sessionID, data: data), to: [peerID])
+            }
+        }
+        outputSubscriptions[peerID] = (sessionID, token)
+    }
+
+    private func unsubscribeOutput(for peerID: MCPeerID) {
+        guard let subscription = outputSubscriptions.removeValue(forKey: peerID) else { return }
+        if let store, let session = store.workspace.sessions.first(where: { $0.id == subscription.sessionID }) {
+            store.runtime(for: session).removeRawObserver(subscription.token)
         }
     }
 
@@ -258,6 +294,8 @@ extension RemoteControlServer: MCSessionDelegate {
                     selectedSessionID: nil,
                     canReopenClosedSession: false
                 )), to: [peerID])
+            } else if state == .notConnected {
+                self?.unsubscribeOutput(for: peerID)
             }
         }
     }
