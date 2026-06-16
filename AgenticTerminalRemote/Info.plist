@@ -23,6 +23,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_agentic-remote._tcp</string>
+		<string>_agentic-remote._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Agentic Remote uses your local network to find and control your Mac running Agentic Terminal.</string>

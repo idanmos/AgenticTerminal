@@ -27,6 +27,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_agentic-remote._tcp</string>
+		<string>_agentic-remote._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Agentic Terminal uses your local network to connect to your paired iPhone remote.</string>
