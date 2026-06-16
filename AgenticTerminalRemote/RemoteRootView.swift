@@ -297,24 +297,38 @@ private struct SessionRemoteDetailView: View {
             }
 
             Section {
-                TextField("Text to send", text: $input, axis: .vertical)
-                    .lineLimit(2...5)
+                TextField("Type a command", text: $input, axis: .vertical)
+                    .lineLimit(1...5)
+                    .font(.system(.body, design: .monospaced))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
 
-                HStack {
-                    Button("Send") {
+                HStack(spacing: 12) {
+                    Button {
                         client.send(.sendInput(sessionID: session.id, text: input))
                         input = ""
+                    } label: {
+                        Label("Send", systemImage: "paperplane.fill")
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(input.isEmpty)
 
-                    Button("Send return") {
+                    Button {
                         client.send(.sendInput(sessionID: session.id, text: "\n"))
+                    } label: {
+                        Label("Return", systemImage: "return")
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.bordered)
                 }
+                .labelStyle(.iconOnly)
+                .controlSize(.large)
             } header: {
-                Text("Send input")
+                Label("Send input", systemImage: "keyboard")
             } footer: {
-                Text("Text input must be enabled in Mac settings.")
+                Text("Enable text input in Mac settings to type into this session.")
             }
         }
         .navigationTitle(session.title)
