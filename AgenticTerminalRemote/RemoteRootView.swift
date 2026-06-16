@@ -4,20 +4,13 @@ struct RemoteRootView: View {
     @EnvironmentObject private var client: RemoteControlClient
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if client.isConnected {
-                    SessionDashboardView()
-                } else {
+        Group {
+            if client.isConnected {
+                ConnectedView()
+            } else {
+                NavigationStack {
                     ConnectionView()
-                }
-            }
-            .navigationTitle("Agentic Remote")
-            .toolbar {
-                if client.isConnected {
-                    Button("Disconnect") {
-                        client.disconnect()
-                    }
+                        .navigationTitle("Agentic Remote")
                 }
             }
         }
@@ -78,12 +71,73 @@ private struct ConnectionView: View {
     }
 }
 
-private struct SessionDashboardView: View {
+/// Connected layout. A `NavigationSplitView` so iPad shows the session list and detail
+/// side by side, while iPhone collapses the same structure to a push stack automatically.
+private struct ConnectedView: View {
     @EnvironmentObject private var client: RemoteControlClient
+    @State private var selectedSessionID: RemoteSessionSnapshot.ID?
     @State private var selectedProfile: RemoteProfile = .codex
+    @State private var isStatsPresented = false
+
+    private var selectedSession: RemoteSessionSnapshot? {
+        guard let selectedSessionID else { return nil }
+        return client.workspace?.sessions.first { $0.id == selectedSessionID }
+    }
 
     var body: some View {
-        List {
+        NavigationSplitView {
+            sidebar
+                .navigationTitle("Agentic Remote")
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Disconnect") { client.disconnect() }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            isStatsPresented = true
+                        } label: {
+                            Label("Statistics", systemImage: "chart.bar.xaxis")
+                        }
+                        .disabled(client.workspace == nil)
+                    }
+                }
+        } detail: {
+            NavigationStack {
+                if let session = selectedSession {
+                    SessionRemoteDetailView(session: session)
+                } else {
+                    ContentUnavailableView(
+                        "Select a session",
+                        systemImage: "sidebar.right",
+                        description: Text("Pick a session on the left to control it.")
+                    )
+                }
+            }
+        }
+        .sheet(isPresented: $isStatsPresented) {
+            if let workspace = client.workspace {
+                NavigationStack {
+                    RemoteStatsView(stats: RemoteWorkspaceStats(snapshot: workspace))
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Done") { isStatsPresented = false }
+                            }
+                        }
+                }
+            }
+        }
+        // Mirror the Mac's focused session on first load so iPad opens with a detail showing.
+        .onChange(of: client.workspace?.selectedSessionID) { _, macSelection in
+            if selectedSessionID == nil { selectedSessionID = macSelection }
+        }
+        .onAppear {
+            if selectedSessionID == nil { selectedSessionID = client.workspace?.selectedSessionID }
+        }
+    }
+
+    @ViewBuilder
+    private var sidebar: some View {
+        List(selection: $selectedSessionID) {
             if let workspace = client.workspace {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
@@ -93,13 +147,6 @@ private struct SessionDashboardView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
-
-                        NavigationLink {
-                            RemoteStatsView(stats: RemoteWorkspaceStats(snapshot: workspace))
-                        } label: {
-                            Label("Statistics", systemImage: "chart.bar.xaxis")
-                        }
-                        .padding(.top, 4)
                     }
                 } header: {
                     Text(client.connectedPeerName ?? "Connected")
@@ -125,11 +172,8 @@ private struct SessionDashboardView: View {
                         ContentUnavailableView("No sessions", systemImage: "terminal")
                     } else {
                         ForEach(workspace.sessions) { session in
-                            NavigationLink {
-                                SessionRemoteDetailView(session: session)
-                            } label: {
-                                SessionRow(snapshot: session, isSelected: workspace.selectedSessionID == session.id)
-                            }
+                            SessionRow(snapshot: session, isSelected: workspace.selectedSessionID == session.id)
+                                .tag(session.id)
                         }
                     }
                 }
