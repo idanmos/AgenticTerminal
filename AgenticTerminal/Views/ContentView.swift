@@ -5,6 +5,7 @@ struct ContentView: View {
     @Environment(\.openSettings) private var openSettings
     @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = false
     @State private var isCommandPalettePresented = false
+    @State private var isStatsPresented = false
     @State private var remoteControlServer = RemoteControlServer()
 
     var body: some View {
@@ -17,6 +18,12 @@ struct ContentView: View {
         .sheet(isPresented: $isCommandPalettePresented) {
             CommandPaletteView()
                 .environment(store)
+        }
+        .sheet(isPresented: $isStatsPresented) {
+            RemoteStatsView(
+                stats: RemoteWorkspaceStats(snapshot: RemoteWorkspaceSnapshot(store: store)),
+                onClose: { isStatsPresented = false }
+            )
         }
         .onAppear {
             remoteControlServer.configure(store: store)
@@ -61,6 +68,12 @@ struct ContentView: View {
                 isCommandPalettePresented = true
             } label: {
                 Label("Command Palette", systemImage: "command")
+            }
+
+            Button {
+                isStatsPresented = true
+            } label: {
+                Label("Statistics", systemImage: "chart.bar.xaxis")
             }
 
             Button {

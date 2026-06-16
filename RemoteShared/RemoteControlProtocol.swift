@@ -46,7 +46,7 @@ enum RemoteProfile: String, CaseIterable, Identifiable, Codable, Hashable {
     }
 }
 
-enum RemoteSessionStatus: String, Codable, Hashable {
+enum RemoteSessionStatus: String, Codable, Hashable, CaseIterable {
     case ready = "Ready"
     case running = "Running"
     case needsInput = "Needs Input"

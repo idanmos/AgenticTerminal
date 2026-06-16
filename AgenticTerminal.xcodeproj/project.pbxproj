@@ -17,6 +17,8 @@
 		7AE0000000000000000003 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000002 /* SwiftTerm */; };
 		7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
 		7B4000120000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
+		7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
+		7B4000240000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B4000140000000000000001 /* AgenticTerminalRemoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */; };
 		7B4000160000000000000001 /* RemoteControlClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000150000000000000001 /* RemoteControlClient.swift */; };
 		7B4000180000000000000001 /* RemoteRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000170000000000000001 /* RemoteRootView.swift */; };
@@ -54,6 +56,7 @@
 		7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AgenticTerminalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B4000010000000000000001 /* AgenticTerminalRemote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgenticTerminalRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B4000100000000000000001 /* RemoteControlProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlProtocol.swift; sourceTree = "<group>"; };
+		7B4000220000000000000001 /* RemoteWorkspaceStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteWorkspaceStats.swift; sourceTree = "<group>"; };
 		7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgenticTerminalRemoteApp.swift; sourceTree = "<group>"; };
 		7B4000150000000000000001 /* RemoteControlClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlClient.swift; sourceTree = "<group>"; };
 		7B4000170000000000000001 /* RemoteRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteRootView.swift; sourceTree = "<group>"; };
@@ -176,6 +179,7 @@
 			isa = PBXGroup;
 			children = (
 				7B4000100000000000000001 /* RemoteControlProtocol.swift */,
+				7B4000220000000000000001 /* RemoteWorkspaceStats.swift */,
 			);
 			path = RemoteShared;
 			sourceTree = "<group>";
@@ -350,6 +354,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */,
+				7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -379,6 +384,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B4000120000000000000001 /* RemoteControlProtocol.swift in Sources */,
+				7B4000240000000000000001 /* RemoteWorkspaceStats.swift in Sources */,
 				7B4000140000000000000001 /* AgenticTerminalRemoteApp.swift in Sources */,
 				7B4000160000000000000001 /* RemoteControlClient.swift in Sources */,
 				7B4000180000000000000001 /* RemoteRootView.swift in Sources */,

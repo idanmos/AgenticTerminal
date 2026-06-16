@@ -93,6 +93,13 @@ private struct SessionDashboardView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
+
+                        NavigationLink {
+                            RemoteStatsView(stats: RemoteWorkspaceStats(snapshot: workspace))
+                        } label: {
+                            Label("Statistics", systemImage: "chart.bar.xaxis")
+                        }
+                        .padding(.top, 4)
                     }
                 } header: {
                     Text(client.connectedPeerName ?? "Connected")
@@ -268,6 +275,117 @@ private struct SessionRemoteDetailView: View {
         }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct RemoteStatsView: View {
+    let stats: RemoteWorkspaceStats
+
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+
+    var body: some View {
+        List {
+            Section {
+                LazyVGrid(columns: columns, spacing: 12) {
+                    StatTile(title: "Sessions", value: stats.totalSessions, systemImage: "square.grid.2x2", tint: .blue)
+                    StatTile(title: "Active", value: stats.activeSessions, systemImage: "play.circle.fill", tint: .green)
+                    StatTile(title: "Need attention", value: stats.attentionSessions, systemImage: "bell.badge.fill", tint: .orange)
+                    StatTile(title: "Unread", value: stats.totalUnread, systemImage: "envelope.badge.fill", tint: .pink)
+                }
+                .padding(.vertical, 4)
+            }
+
+            if !stats.orderedStatusCounts.isEmpty {
+                Section("By status") {
+                    ForEach(stats.orderedStatusCounts, id: \.status) { entry in
+                        StatBar(
+                            label: entry.status.rawValue,
+                            systemImage: entry.status.systemImage,
+                            count: entry.count,
+                            total: stats.totalSessions,
+                            tint: .accentColor
+                        )
+                    }
+                }
+            }
+
+            if !stats.orderedProfileCounts.isEmpty {
+                Section("By profile") {
+                    ForEach(stats.orderedProfileCounts, id: \.profile) { entry in
+                        StatBar(
+                            label: entry.profile.rawValue,
+                            systemImage: entry.profile.systemImage,
+                            count: entry.count,
+                            total: stats.totalSessions,
+                            tint: .teal
+                        )
+                    }
+                }
+            }
+        }
+        .navigationTitle("Statistics")
+        .navigationBarTitleDisplayMode(.inline)
+        .overlay {
+            if stats.isEmpty {
+                ContentUnavailableView("No sessions yet", systemImage: "chart.bar")
+            }
+        }
+    }
+}
+
+private struct StatTile: View {
+    let title: String
+    let value: Int
+    let systemImage: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: systemImage)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .labelStyle(.titleAndIcon)
+            Text("\(value)")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(tint.opacity(0.12)))
+    }
+}
+
+private struct StatBar: View {
+    let label: String
+    let systemImage: String
+    let count: Int
+    let total: Int
+    let tint: Color
+
+    private var fraction: Double {
+        total > 0 ? Double(count) / Double(total) : 0
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label(label, systemImage: systemImage)
+                    .font(.subheadline)
+                Spacer()
+                Text("\(count)")
+                    .font(.subheadline.monospacedDigit().bold())
+            }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(tint.opacity(0.15))
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: max(proxy.size.width * fraction, count > 0 ? 6 : 0))
+                }
+            }
+            .frame(height: 8)
+        }
+        .padding(.vertical, 2)
     }
 }
 
