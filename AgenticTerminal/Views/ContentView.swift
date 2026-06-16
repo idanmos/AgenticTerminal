@@ -4,6 +4,8 @@ struct ContentView: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.openSettings) private var openSettings
     @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = false
+    @AppStorage(RemoteControlSettings.encryptionEnabledKey) private var isEncryptionEnabled = false
+    @AppStorage(RemoteControlSettings.pairingCodeKey) private var pairingCode = ""
     @State private var isCommandPalettePresented = false
     @State private var isStatsPresented = false
     @State private var remoteControlServer = RemoteControlServer()
@@ -31,6 +33,12 @@ struct ContentView: View {
         }
         .onChange(of: isRemoteControlEnabled) { _, _ in
             updateRemoteControlServer()
+        }
+        .onChange(of: isEncryptionEnabled) { _, _ in
+            remoteControlServer.configureEncryption()
+        }
+        .onChange(of: pairingCode) { _, _ in
+            remoteControlServer.configureEncryption()
         }
         .onChange(of: store.workspace.sessions) { _, _ in
             remoteControlServer.broadcastSnapshot()

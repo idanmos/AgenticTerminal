@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 @preconcurrency import MultipeerConnectivity
 import UIKit
 
@@ -9,13 +10,30 @@ final class RemoteControlClient: NSObject, ObservableObject {
     @Published private(set) var workspace: RemoteWorkspaceSnapshot?
     @Published var lastMessage: String?
 
+    /// The pairing code typed by the user. Empty means no end-to-end encryption (plaintext over
+    /// the already-DTLS-encrypted MPC link). Persisted so it survives relaunches.
+    @Published var pairingCode: String {
+        didSet { UserDefaults.standard.set(pairingCode, forKey: Self.pairingCodeKey) }
+    }
+
+    private static let pairingCodeKey = "remotePairingCode"
+
     private let peerID = MCPeerID(displayName: "\(RemoteControlProtocol.phonePeerPrefix) \(UIDevice.current.name)")
     private lazy var session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
     private lazy var browser = MCNearbyServiceBrowser(peer: peerID, serviceType: RemoteControlProtocol.serviceType)
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
+    /// Derived from the pairing code; nil when no code is set.
+    private var cryptoKey: SymmetricKey? {
+        let trimmed = pairingCode.filter { !$0.isWhitespace }
+        return trimmed.isEmpty ? nil : RemoteCrypto.deriveKey(pairingCode: trimmed)
+    }
+
+    var isEncryptionConfigured: Bool { cryptoKey != nil }
+
     override init() {
+        pairingCode = UserDefaults.standard.string(forKey: Self.pairingCodeKey) ?? ""
         super.init()
         session.delegate = self
         browser.delegate = self
@@ -51,8 +69,18 @@ final class RemoteControlClient: NSObject, ObservableObject {
         }
 
         do {
-            let data = try encoder.encode(command)
-            try session.send(data, toPeers: session.connectedPeers, with: .reliable)
+            let encoded = try encoder.encode(command)
+            let payload: Data
+            if let cryptoKey {
+                guard let sealed = RemoteCrypto.seal(encoded, with: cryptoKey) else {
+                    lastMessage = "Could not encrypt command."
+                    return
+                }
+                payload = sealed
+            } else {
+                payload = encoded
+            }
+            try session.send(payload, toPeers: session.connectedPeers, with: .reliable)
         } catch {
             lastMessage = "Could not send command: \(error.localizedDescription)"
         }
@@ -109,8 +137,18 @@ extension RemoteControlClient: MCSessionDelegate {
     nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
         hopToMain { [weak self] in
             guard let self else { return }
+            let plaintext: Data
+            if let cryptoKey {
+                guard let opened = RemoteCrypto.open(data, with: cryptoKey) else {
+                    lastMessage = "Pairing code mismatch. Check the code shown on your Mac."
+                    return
+                }
+                plaintext = opened
+            } else {
+                plaintext = data
+            }
             do {
-                let event = try decoder.decode(RemoteEvent.self, from: data)
+                let event = try decoder.decode(RemoteEvent.self, from: plaintext)
                 switch event {
                 case .snapshot(let snapshot):
                     workspace = snapshot

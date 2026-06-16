@@ -29,6 +29,9 @@
 		7B5000140000000000000001 /* AgenticTerminalWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000130000000000000001 /* AgenticTerminalWatchApp.swift */; };
 		7B5000160000000000000001 /* WatchConnectivityClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000150000000000000001 /* WatchConnectivityClient.swift */; };
 		7B5000180000000000000001 /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000170000000000000001 /* WatchRootView.swift */; };
+		7B5000260000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
+		7B5000270000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
+		7B5000280000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +76,7 @@
 		7B5000130000000000000001 /* AgenticTerminalWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgenticTerminalWatchApp.swift; sourceTree = "<group>"; };
 		7B5000150000000000000001 /* WatchConnectivityClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityClient.swift; sourceTree = "<group>"; };
 		7B5000170000000000000001 /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
+		7B5000250000000000000001 /* RemoteCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCrypto.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -211,6 +215,7 @@
 			children = (
 				7B4000100000000000000001 /* RemoteControlProtocol.swift */,
 				7B4000220000000000000001 /* RemoteWorkspaceStats.swift */,
+				7B5000250000000000000001 /* RemoteCrypto.swift */,
 			);
 			path = RemoteShared;
 			sourceTree = "<group>";
@@ -416,6 +421,7 @@
 			files = (
 				7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */,
 				7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */,
+				7B5000260000000000000001 /* RemoteCrypto.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -450,6 +456,7 @@
 				7B4000160000000000000001 /* RemoteControlClient.swift in Sources */,
 				7B4000180000000000000001 /* RemoteRootView.swift in Sources */,
 				7B4000260000000000000001 /* WatchBridge.swift in Sources */,
+				7B5000270000000000000001 /* RemoteCrypto.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -462,6 +469,7 @@
 				7B5000140000000000000001 /* AgenticTerminalWatchApp.swift in Sources */,
 				7B5000160000000000000001 /* WatchConnectivityClient.swift in Sources */,
 				7B5000180000000000000001 /* WatchRootView.swift in Sources */,
+				7B5000280000000000000001 /* RemoteCrypto.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

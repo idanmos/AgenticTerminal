@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 @preconcurrency import MultipeerConnectivity
 import Observation
 
@@ -15,6 +16,10 @@ final class RemoteControlServer: NSObject {
     @ObservationIgnored private var advertiser: MCNearbyServiceAdvertiser?
     @ObservationIgnored private let encoder = JSONEncoder()
     @ObservationIgnored private let decoder = JSONDecoder()
+    @ObservationIgnored private var cryptoKey: SymmetricKey?
+
+    /// Whether end-to-end encryption is active for this session.
+    var isEncrypted: Bool { cryptoKey != nil }
 
     func configure(store: WorkspaceStore) {
         self.store = store
@@ -22,6 +27,7 @@ final class RemoteControlServer: NSObject {
 
     func start() {
         guard !isRunning else { return }
+        configureEncryption()
 
         let displayName = "\(RemoteControlProtocol.macPeerPrefix) \(Host.current().localizedName ?? "Agentic Terminal")"
         let peerID = MCPeerID(displayName: displayName)
@@ -56,6 +62,28 @@ final class RemoteControlServer: NSObject {
 
     func broadcastSnapshot() {
         send(.snapshot(snapshot()), to: session?.connectedPeers ?? [])
+    }
+
+    /// Re-reads the encryption settings. Call when the encryption toggle changes so a running
+    /// session picks up the new key (or drops it) without a restart.
+    func configureEncryption() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: RemoteControlSettings.encryptionEnabledKey) else {
+            cryptoKey = nil
+            return
+        }
+        cryptoKey = RemoteCrypto.deriveKey(pairingCode: Self.currentPairingCode())
+    }
+
+    /// The persisted pairing code, generating and storing one on first use.
+    static func currentPairingCode() -> String {
+        let defaults = UserDefaults.standard
+        if let code = defaults.string(forKey: RemoteControlSettings.pairingCodeKey), !code.isEmpty {
+            return code
+        }
+        let code = RemoteCrypto.randomPairingCode()
+        defaults.set(code, forKey: RemoteControlSettings.pairingCodeKey)
+        return code
     }
 
     private func handle(_ command: RemoteCommand, from peerID: MCPeerID) {
@@ -169,8 +197,18 @@ final class RemoteControlServer: NSObject {
         guard let session, !peers.isEmpty else { return }
 
         do {
-            let data = try encoder.encode(event)
-            try session.send(data, toPeers: peers, with: .reliable)
+            let encoded = try encoder.encode(event)
+            let payload: Data
+            if let cryptoKey {
+                guard let sealed = RemoteCrypto.seal(encoded, with: cryptoKey) else {
+                    lastErrorMessage = "Could not encrypt remote update."
+                    return
+                }
+                payload = sealed
+            } else {
+                payload = encoded
+            }
+            try session.send(payload, toPeers: peers, with: .reliable)
         } catch {
             lastErrorMessage = "Could not send remote update: \(error.localizedDescription)"
         }
@@ -231,8 +269,18 @@ extension RemoteControlServer: MCSessionDelegate {
     ) {
         hopToMain { [weak self] in
             guard let self else { return }
+            let plaintext: Data
+            if let cryptoKey {
+                guard let opened = RemoteCrypto.open(data, with: cryptoKey) else {
+                    send(.error("Pairing code mismatch. Re-enter the code shown on your Mac."), to: [peerID])
+                    return
+                }
+                plaintext = opened
+            } else {
+                plaintext = data
+            }
             do {
-                let command = try decoder.decode(RemoteCommand.self, from: data)
+                let command = try decoder.decode(RemoteCommand.self, from: plaintext)
                 handle(command, from: peerID)
             } catch {
                 send(.error("Could not read remote command."), to: [peerID])

@@ -43,6 +43,17 @@ private struct ConnectionView: View {
                 .padding(.vertical, 12)
             }
 
+            Section {
+                TextField("Pairing code", text: $client.pairingCode)
+                    .keyboardType(.numberPad)
+                    .textContentType(.oneTimeCode)
+                    .font(.system(.body, design: .monospaced))
+            } header: {
+                Label("Pairing code", systemImage: "lock.fill")
+            } footer: {
+                Text("If your Mac requires end-to-end encryption, enter the 6-digit code it shows. Leave empty if encryption is off.")
+            }
+
             Section("Nearby Macs") {
                 if client.discoveredPeers.isEmpty {
                     ContentUnavailableView(
