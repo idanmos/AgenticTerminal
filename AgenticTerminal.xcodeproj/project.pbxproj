@@ -32,6 +32,9 @@
 		7B5000260000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 		7B5000270000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 		7B5000280000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
+		7B5000820000000000000001 /* WatchSessionList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000810000000000000001 /* WatchSessionList.swift */; };
+		7B5000840000000000000001 /* WatchSessionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000830000000000000001 /* WatchSessionRow.swift */; };
+		7B5000860000000000000001 /* WatchSessionDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000850000000000000001 /* WatchSessionDetail.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -77,6 +80,9 @@
 		7B5000150000000000000001 /* WatchConnectivityClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityClient.swift; sourceTree = "<group>"; };
 		7B5000170000000000000001 /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
 		7B5000250000000000000001 /* RemoteCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCrypto.swift; sourceTree = "<group>"; };
+		7B5000810000000000000001 /* WatchSessionList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionList.swift; sourceTree = "<group>"; };
+		7B5000830000000000000001 /* WatchSessionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionRow.swift; sourceTree = "<group>"; };
+		7B5000850000000000000001 /* WatchSessionDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionDetail.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -206,6 +212,9 @@
 				7B5000130000000000000001 /* AgenticTerminalWatchApp.swift */,
 				7B5000150000000000000001 /* WatchConnectivityClient.swift */,
 				7B5000170000000000000001 /* WatchRootView.swift */,
+				7B5000810000000000000001 /* WatchSessionList.swift */,
+				7B5000830000000000000001 /* WatchSessionRow.swift */,
+				7B5000850000000000000001 /* WatchSessionDetail.swift */,
 			);
 			path = AgenticTerminalWatch;
 			sourceTree = "<group>";
@@ -470,6 +479,9 @@
 				7B5000160000000000000001 /* WatchConnectivityClient.swift in Sources */,
 				7B5000180000000000000001 /* WatchRootView.swift in Sources */,
 				7B5000280000000000000001 /* RemoteCrypto.swift in Sources */,
+				7B5000820000000000000001 /* WatchSessionList.swift in Sources */,
+				7B5000840000000000000001 /* WatchSessionRow.swift in Sources */,
+				7B5000860000000000000001 /* WatchSessionDetail.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

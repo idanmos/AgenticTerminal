@@ -108,3 +108,36 @@ enum RemoteEvent: Codable, Hashable {
     case error(String)
     case accepted(String)
 }
+
+#if DEBUG
+extension RemoteSessionSnapshot {
+    static var preview: RemoteSessionSnapshot {
+        RemoteSessionSnapshot(
+            id: UUID(),
+            title: "Codex",
+            cwdPath: "~/Developer/personal/AgenticTerminal",
+            profile: .codex,
+            status: .needsInput,
+            unreadCount: 2,
+            lastNotification: "Apply this change? (y/n)",
+            isActive: true
+        )
+    }
+}
+
+extension RemoteWorkspaceSnapshot {
+    static var preview: RemoteWorkspaceSnapshot {
+        RemoteWorkspaceSnapshot(
+            name: "AgenticTerminal",
+            rootPath: "~/Developer/personal/AgenticTerminal",
+            sessions: [
+                .preview,
+                RemoteSessionSnapshot(id: UUID(), title: "Shell", cwdPath: "~", profile: .terminal,
+                                      status: .ready, unreadCount: 0, lastNotification: nil, isActive: false)
+            ],
+            selectedSessionID: nil,
+            canReopenClosedSession: true
+        )
+    }
+}
+#endif
