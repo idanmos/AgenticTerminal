@@ -21,9 +21,7 @@ struct WatchRootView: View {
     }
 }
 
-#if DEBUG
 #Preview {
     WatchRootView()
         .environmentObject(WatchConnectivityClient())
 }
-#endif

@@ -36,11 +36,9 @@ struct WatchSessionList: View {
     }
 }
 
-#if DEBUG
 #Preview {
     NavigationStack {
         WatchSessionList(workspace: .preview)
             .environmentObject(WatchConnectivityClient())
     }
 }
-#endif

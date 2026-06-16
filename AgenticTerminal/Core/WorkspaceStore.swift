@@ -43,9 +43,9 @@ final class WorkspaceStore {
 
     var canReopenClosedSession: Bool { !recentlyClosed.isEmpty }
 
-#if DEBUG
     /// An in-memory store seeded with sample sessions, for SwiftUI previews. Never touches the
-    /// real workspace file and never requests notification permission.
+    /// real workspace file and never requests notification permission. Not `#if DEBUG`-gated so
+    /// unguarded `#Preview` blocks compile in release builds too.
     static var preview: WorkspaceStore {
         WorkspaceStore(
             workspace: .sample,
@@ -56,7 +56,6 @@ final class WorkspaceStore {
             confirmsBusyClose: false
         )
     }
-#endif
 
     var selectedSession: TerminalSession? {
         guard let selectedSessionID else { return workspace.sessions.first }

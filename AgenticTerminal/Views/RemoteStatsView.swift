@@ -127,8 +127,6 @@ private struct StatBar: View {
     }
 }
 
-#if DEBUG
 #Preview {
-    RemoteStatsView(stats: RemoteWorkspaceStats(snapshot: RemoteWorkspaceSnapshot(store: .preview)), onClose: {})
+    RemoteStatsView(stats: RemoteWorkspaceStats(snapshot: .preview), onClose: {})
 }
-#endif

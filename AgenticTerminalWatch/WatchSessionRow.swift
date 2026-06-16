@@ -37,10 +37,8 @@ struct WatchSessionRow: View {
     }
 }
 
-#if DEBUG
 #Preview {
     List {
         WatchSessionRow(session: .preview)
     }
 }
-#endif

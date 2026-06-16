@@ -32,11 +32,9 @@ struct WatchSessionDetail: View {
     }
 }
 
-#if DEBUG
 #Preview {
     NavigationStack {
         WatchSessionDetail(session: .preview)
             .environmentObject(WatchConnectivityClient())
     }
 }
-#endif

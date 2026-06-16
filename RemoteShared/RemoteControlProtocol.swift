@@ -109,7 +109,6 @@ enum RemoteEvent: Codable, Hashable {
     case accepted(String)
 }
 
-#if DEBUG
 extension RemoteSessionSnapshot {
     static var preview: RemoteSessionSnapshot {
         RemoteSessionSnapshot(
@@ -140,4 +139,3 @@ extension RemoteWorkspaceSnapshot {
         )
     }
 }
-#endif

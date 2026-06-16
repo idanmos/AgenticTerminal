@@ -275,9 +275,9 @@ enum WorkspaceLayout: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
-#if DEBUG
 extension TerminalSession {
-    /// Sample session for SwiftUI previews.
+    /// Sample session for SwiftUI previews. Not `#if DEBUG`-gated so unguarded `#Preview`
+    /// blocks compile in release builds too.
     static var preview: TerminalSession {
         TerminalSession(
             title: "Claude Code",
@@ -287,4 +287,3 @@ extension TerminalSession {
         )
     }
 }
-#endif
