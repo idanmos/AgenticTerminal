@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SidebarView: View {
     @Environment(WorkspaceStore.self) private var store
+    @State private var sessionToRename: TerminalSession?
+    @State private var draftName = ""
 
     var body: some View {
         @Bindable var store = store
@@ -23,6 +25,11 @@ struct SidebarView: View {
                             Button("Focus") {
                                 store.selectSession(session)
                                 store.layout = .focus
+                            }
+
+                            Button("Rename…") {
+                                draftName = session.title
+                                sessionToRename = session
                             }
 
                             Button("Start") {
@@ -84,6 +91,26 @@ struct SidebarView: View {
                 Label("Jump to Waiting Session", systemImage: "bell.and.waves.left.and.right")
             }
             .disabled(store.waitingSessions.isEmpty)
+        }
+        .alert(
+            "Rename Session",
+            isPresented: Binding(
+                get: { sessionToRename != nil },
+                set: { presented in if !presented { sessionToRename = nil } }
+            ),
+            presenting: sessionToRename
+        ) { session in
+            TextField("Name", text: $draftName)
+            Button("Save") {
+                let trimmed = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    var updated = session
+                    updated.title = trimmed
+                    store.update(updated)
+                }
+                sessionToRename = nil
+            }
+            Button("Cancel", role: .cancel) { sessionToRename = nil }
         }
     }
 

@@ -134,6 +134,21 @@ final class RemoteControlServer: NSObject {
             store.runtime(for: session).write(text)
             send(.accepted("Sent input to \(session.title)."), to: [peerID])
             broadcastSnapshot()
+
+        case .rename(let sessionID, let title):
+            guard var session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
+                send(.error("Session not found."), to: [peerID])
+                return
+            }
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else {
+                send(.error("Name cannot be empty."), to: [peerID])
+                return
+            }
+            session.title = trimmed
+            store.update(session)
+            send(.accepted("Renamed to \(trimmed)."), to: [peerID])
+            broadcastSnapshot()
         }
     }
 

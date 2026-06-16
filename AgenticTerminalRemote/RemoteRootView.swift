@@ -248,6 +248,8 @@ private struct SessionRemoteDetailView: View {
     @EnvironmentObject private var client: RemoteControlClient
     let session: RemoteSessionSnapshot
     @State private var input = ""
+    @State private var isRenaming = false
+    @State private var draftName = ""
 
     var body: some View {
         List {
@@ -333,6 +335,28 @@ private struct SessionRemoteDetailView: View {
         }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    draftName = session.title
+                    isRenaming = true
+                } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+            }
+        }
+        .alert("Rename session", isPresented: $isRenaming) {
+            TextField("Name", text: $draftName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Save") {
+                let trimmed = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    client.send(.rename(sessionID: session.id, title: trimmed))
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 }
 

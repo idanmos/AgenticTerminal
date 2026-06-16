@@ -100,6 +100,7 @@ enum RemoteCommand: Codable, Hashable {
     case close(sessionID: UUID)
     case reopenLastClosed
     case sendInput(sessionID: UUID, text: String)
+    case rename(sessionID: UUID, title: String)
 }
 
 enum RemoteEvent: Codable, Hashable {
