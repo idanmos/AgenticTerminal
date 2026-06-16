@@ -2,7 +2,10 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(WorkspaceStore.self) private var store
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = false
     @State private var isCommandPalettePresented = false
+    @State private var remoteControlServer = RemoteControlServer()
 
     var body: some View {
         NavigationSplitView {
@@ -14,6 +17,19 @@ struct ContentView: View {
         .sheet(isPresented: $isCommandPalettePresented) {
             CommandPaletteView()
                 .environment(store)
+        }
+        .onAppear {
+            remoteControlServer.configure(store: store)
+            updateRemoteControlServer()
+        }
+        .onChange(of: isRemoteControlEnabled) { _, _ in
+            updateRemoteControlServer()
+        }
+        .onChange(of: store.workspace.sessions) { _, _ in
+            remoteControlServer.broadcastSnapshot()
+        }
+        .onChange(of: store.selectedSessionID) { _, _ in
+            remoteControlServer.broadcastSnapshot()
         }
         .onChange(of: store.selectedSessionID) { _, sessionID in
             if let sessionID {
@@ -48,10 +64,24 @@ struct ContentView: View {
             }
 
             Button {
+                openSettings()
+            } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+
+            Button {
                 store.addSession(profile: .terminal)
             } label: {
                 Label("New Terminal", systemImage: "plus")
             }
+        }
+    }
+
+    private func updateRemoteControlServer() {
+        if isRemoteControlEnabled {
+            remoteControlServer.start()
+        } else {
+            remoteControlServer.stop()
         }
     }
 }

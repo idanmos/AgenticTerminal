@@ -73,23 +73,7 @@ struct SidebarView: View {
 
             Section("Agents") {
                 ForEach(SessionProfile.allCases.filter(\.isAgent)) { profile in
-                    Menu {
-                        Button {
-                            store.addSession(profile: profile)
-                        } label: {
-                            Label("Launch in Current Workspace", systemImage: profile.systemImage)
-                        }
-
-                        Button {
-                            store.addIsolatedAgentSession(profile: profile)
-                        } label: {
-                            Label("Launch in Isolated Git Worktree", systemImage: "square.stack.3d.up")
-                        }
-                        .help("Creates a new branch and Git worktree, then starts \(profile.rawValue) there.")
-                    } label: {
-                        Label(profile.rawValue, systemImage: profile.systemImage)
-                    }
-                    .menuStyle(.borderlessButton)
+                    AgentLauncherRow(profile: profile)
                 }
             }
         }
@@ -107,9 +91,62 @@ struct SidebarView: View {
         Button {
             store.addSession(profile: profile)
         } label: {
-            Label(profile.rawValue, systemImage: profile.systemImage)
+            SidebarLauncherLabel(profile: profile)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct AgentLauncherRow: View {
+    @Environment(WorkspaceStore.self) private var store
+    let profile: SessionProfile
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                store.addSession(profile: profile)
+            } label: {
+                SidebarLauncherLabel(profile: profile)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .help("Launch \(profile.rawValue) in the current workspace")
+
+            Button {
+                store.addSession(profile: profile)
+            } label: {
+                Image(systemName: "plus.rectangle.on.folder")
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.secondary)
+            .help("Launch \(profile.rawValue) in the current workspace")
+
+            Button {
+                store.addIsolatedAgentSession(profile: profile)
+            } label: {
+                Image(systemName: "square.stack.3d.up")
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.secondary)
+            .help("Create a new branch and Git worktree, then start \(profile.rawValue) there")
+        }
+    }
+}
+
+private struct SidebarLauncherLabel: View {
+    let profile: SessionProfile
+
+    var body: some View {
+        Label {
+            Text(profile.rawValue)
+                .foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: profile.systemImage)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

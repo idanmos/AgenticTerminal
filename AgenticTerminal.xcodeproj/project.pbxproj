@@ -15,6 +15,12 @@
 		7A20001A2DFF000800000001 /* ContentViewRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000192DFF000800000001 /* ContentViewRenderTests.swift */; };
 		7A3000022DFF000300000001 /* ActiveSessionCloseUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */; };
 		7AE0000000000000000003 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000002 /* SwiftTerm */; };
+		7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
+		7B4000120000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
+		7B4000140000000000000001 /* AgenticTerminalRemoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */; };
+		7B4000160000000000000001 /* RemoteControlClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000150000000000000001 /* RemoteControlClient.swift */; };
+		7B4000180000000000000001 /* RemoteRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000170000000000000001 /* RemoteRootView.swift */; };
+		7B40001A0000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B4000190000000000000001 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,11 +52,31 @@
 		7A2000192DFF000800000001 /* ContentViewRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViewRenderTests.swift; sourceTree = "<group>"; };
 		7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSessionCloseUITests.swift; sourceTree = "<group>"; };
 		7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AgenticTerminalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B4000010000000000000001 /* AgenticTerminalRemote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgenticTerminalRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B4000100000000000000001 /* RemoteControlProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlProtocol.swift; sourceTree = "<group>"; };
+		7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgenticTerminalRemoteApp.swift; sourceTree = "<group>"; };
+		7B4000150000000000000001 /* RemoteControlClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlClient.swift; sourceTree = "<group>"; };
+		7B4000170000000000000001 /* RemoteRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteRootView.swift; sourceTree = "<group>"; };
+		7B4000190000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7B40001B0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7B40001C0000000000000001 /* Exceptions for "AgenticTerminal" folder in "AgenticTerminal" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 7A1000402DFF000100000001 /* AgenticTerminal */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		7A1000312DFF000100000001 /* AgenticTerminal */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7B40001C0000000000000001 /* Exceptions for "AgenticTerminal" folder in "AgenticTerminal" target */,
+			);
 			path = AgenticTerminal;
 			sourceTree = "<group>";
 		};
@@ -79,6 +105,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7B4000500000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -86,6 +119,8 @@
 			isa = PBXGroup;
 			children = (
 				7A1000312DFF000100000001 /* AgenticTerminal */,
+				7B4000200000000000000001 /* AgenticTerminalRemote */,
+				7B4000210000000000000001 /* RemoteShared */,
 				7A2000042DFF000200000001 /* AgenticTerminalTests */,
 				7A3000042DFF000300000001 /* AgenticTerminalUITests */,
 				7A1000A12DFF000500000001 /* AgenticTerminal.xctestplan */,
@@ -97,6 +132,7 @@
 			isa = PBXGroup;
 			children = (
 				7A1000172DFF000100000001 /* AgenticTerminal.app */,
+				7B4000010000000000000001 /* AgenticTerminalRemote.app */,
 				7A2000032DFF000200000001 /* AgenticTerminalTests.xctest */,
 				7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */,
 			);
@@ -122,6 +158,26 @@
 				7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */,
 			);
 			path = AgenticTerminalUITests;
+			sourceTree = "<group>";
+		};
+		7B4000200000000000000001 /* AgenticTerminalRemote */ = {
+			isa = PBXGroup;
+			children = (
+				7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */,
+				7B4000150000000000000001 /* RemoteControlClient.swift */,
+				7B4000170000000000000001 /* RemoteRootView.swift */,
+				7B40001B0000000000000001 /* Info.plist */,
+				7B4000190000000000000001 /* Assets.xcassets */,
+			);
+			path = AgenticTerminalRemote;
+			sourceTree = "<group>";
+		};
+		7B4000210000000000000001 /* RemoteShared */ = {
+			isa = PBXGroup;
+			children = (
+				7B4000100000000000000001 /* RemoteControlProtocol.swift */,
+			);
+			path = RemoteShared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -186,6 +242,25 @@
 			productReference = 7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		7B4000300000000000000001 /* AgenticTerminalRemote */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7B4000700000000000000001 /* Build configuration list for PBXNativeTarget "AgenticTerminalRemote" */;
+			buildPhases = (
+				7B4000400000000000000001 /* Sources */,
+				7B4000500000000000000001 /* Frameworks */,
+				7B4000600000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AgenticTerminalRemote;
+			packageProductDependencies = (
+			);
+			productName = AgenticTerminalRemote;
+			productReference = 7B4000010000000000000001 /* AgenticTerminalRemote.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -207,6 +282,9 @@
 						CreatedOnToolsVersion = 26.5;
 						TestTargetID = 7A1000402DFF000100000001;
 					};
+					7B4000300000000000000001 = {
+						CreatedOnToolsVersion = 26.5;
+					};
 				};
 			};
 			buildConfigurationList = 7A1000802DFF000100000001 /* Build configuration list for PBXProject "AgenticTerminal" */;
@@ -227,6 +305,7 @@
 			projectRoot = "";
 			targets = (
 				7A1000402DFF000100000001 /* AgenticTerminal */,
+				7B4000300000000000000001 /* AgenticTerminalRemote */,
 				7A2000082DFF000200000001 /* AgenticTerminalTests */,
 				7A3000082DFF000300000001 /* AgenticTerminalUITests */,
 			);
@@ -255,6 +334,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7B4000600000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B40001A0000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -262,6 +349,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -283,6 +371,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				7A3000022DFF000300000001 /* ActiveSessionCloseUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7B4000400000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B4000120000000000000001 /* RemoteControlProtocol.swift in Sources */,
+				7B4000140000000000000001 /* AgenticTerminalRemoteApp.swift in Sources */,
+				7B4000160000000000000001 /* RemoteControlClient.swift in Sources */,
+				7B4000180000000000000001 /* RemoteRootView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -432,10 +531,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Agentic Terminal";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Agentic Terminal uses Apple Events to open sessions in the built-in macOS Terminal app.";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AgenticTerminal/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -459,10 +556,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Agentic Terminal";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Agentic Terminal uses Apple Events to open sessions in the built-in macOS Terminal app.";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AgenticTerminal/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -561,6 +656,56 @@
 			};
 			name = Release;
 		};
+		7B4000710000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AgenticTerminalRemote/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminalRemote;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7B4000720000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AgenticTerminalRemote/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminalRemote;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -596,6 +741,15 @@
 			buildConfigurations = (
 				7A30000B2DFF000300000001 /* Debug */,
 				7A30000C2DFF000300000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7B4000700000000000000001 /* Build configuration list for PBXNativeTarget "AgenticTerminalRemote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7B4000710000000000000001 /* Debug */,
+				7B4000720000000000000001 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
