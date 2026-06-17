@@ -3,9 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(WorkspaceStore.self) private var store
     @Environment(\.openSettings) private var openSettings
-    @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = false
-    @AppStorage(RemoteControlSettings.encryptionEnabledKey) private var isEncryptionEnabled = false
-    @AppStorage(RemoteControlSettings.pairingCodeKey) private var pairingCode = ""
+    @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = true
     @State private var isCommandPalettePresented = false
     @State private var isStatsPresented = false
     @State private var remoteControlServer = RemoteControlServer()
@@ -27,18 +25,23 @@ struct ContentView: View {
                 onClose: { isStatsPresented = false }
             )
         }
+        .sheet(isPresented: Binding(
+            get: { remoteControlServer.pendingPairing != nil },
+            set: { presented in if !presented { remoteControlServer.cancelPendingPairing() } }
+        )) {
+            if let pairing = remoteControlServer.pendingPairing {
+                PairingCodePromptView(pairing: pairing) {
+                    remoteControlServer.cancelPendingPairing()
+                }
+            }
+        }
         .onAppear {
+            RemoteControlSettings.registerDefaults()
             remoteControlServer.configure(store: store)
             updateRemoteControlServer()
         }
         .onChange(of: isRemoteControlEnabled) { _, _ in
             updateRemoteControlServer()
-        }
-        .onChange(of: isEncryptionEnabled) { _, _ in
-            remoteControlServer.configureEncryption()
-        }
-        .onChange(of: pairingCode) { _, _ in
-            remoteControlServer.configureEncryption()
         }
         .onChange(of: store.workspace.sessions) { _, _ in
             remoteControlServer.broadcastSnapshot()

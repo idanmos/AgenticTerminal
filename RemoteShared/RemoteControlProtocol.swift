@@ -4,6 +4,43 @@ enum RemoteControlProtocol {
     static let serviceType = "agentic-remote"
     static let macPeerPrefix = "Mac"
     static let phonePeerPrefix = "iPhone"
+
+    /// A fixed token the phone seals with the candidate key during pairing. The Mac opens it with
+    /// the key derived from the code it is showing; a successful open proves both sides hold the
+    /// same key. This is how a wrong code surfaces as an explicit rejection rather than silence.
+    static let pairingProof = Data("AgenticTerminal.pair.proof.v1".utf8)
+}
+
+/// Plaintext control messages that drive the Apple-style pairing handshake. They travel OUTSIDE
+/// the encrypted data channel (`RemoteFrame.data`) because, until a code is verified, the two
+/// sides share no key and cannot read each other's sealed payloads.
+enum PairingMessage: Codable, Hashable {
+    /// Phone -> Mac, immediately after connecting. Identifies the device so the Mac can decide
+    /// whether it is already trusted.
+    case hello(deviceID: String, deviceName: String)
+    /// Mac -> Phone: this is a new device; show the code-entry screen. `macID` lets the phone
+    /// remember this Mac once paired.
+    case codeRequired(macID: String, macName: String)
+    /// Mac -> Phone: device recognized; reuse the remembered key, no code needed.
+    case resumed(macID: String)
+    /// Phone -> Mac: I have no remembered key for you (e.g. the app was reinstalled); treat me as
+    /// a new device and show a code.
+    case needsCode
+    /// Phone -> Mac: proof that I derived the key from the code you are showing.
+    case confirm(deviceID: String, proof: Data)
+    /// Mac -> Phone: proof accepted, we are paired.
+    case paired
+    /// Mac -> Phone: proof rejected (wrong code) or the pairing lapsed.
+    case failed(reason: String)
+}
+
+/// The transport envelope. Every byte over the Multipeer link is one of these so the receiver can
+/// tell a clear-text handshake message apart from a sealed application payload.
+enum RemoteFrame: Codable, Hashable {
+    case pairing(PairingMessage)
+    /// A sealed (`AES-256-GCM`) `RemoteCommand`/`RemoteEvent`, or - when encryption is off - the
+    /// raw JSON for one.
+    case data(Data)
 }
 
 enum RemoteProfile: String, CaseIterable, Identifiable, Codable, Hashable {

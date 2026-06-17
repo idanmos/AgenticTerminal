@@ -14,6 +14,10 @@ struct RemoteRootView: View {
                 }
             }
         }
+        .sheet(isPresented: Binding(get: { client.isPairing }, set: { _ in })) {
+            PairingCodeEntryView()
+                .environmentObject(client)
+        }
         .onAppear {
             client.startBrowsing()
         }
@@ -41,17 +45,6 @@ private struct ConnectionView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 12)
-            }
-
-            Section {
-                TextField("Pairing code", text: $client.pairingCode)
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
-                    .font(.system(.body, design: .monospaced))
-            } header: {
-                Label("Pairing code", systemImage: "lock.fill")
-            } footer: {
-                Text("If your Mac requires end-to-end encryption, enter the 6-digit code it shows. Leave empty if encryption is off.")
             }
 
             Section("Nearby Macs") {
@@ -87,7 +80,7 @@ private struct ConnectionView: View {
 private struct ConnectedView: View {
     @EnvironmentObject private var client: RemoteControlClient
     @State private var selectedSessionID: RemoteSessionSnapshot.ID?
-    @State private var selectedProfile: RemoteProfile = .codex
+    @State private var selectedProfile: RemoteProfile = .terminal
     @State private var isStatsPresented = false
 
     private var selectedSession: RemoteSessionSnapshot? {

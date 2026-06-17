@@ -41,11 +41,20 @@ extension WatchConnectivityClient: WCSessionDelegate {
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: Error?
     ) {
-        Task { @MainActor in isReachable = session.isReachable }
+        // Read the non-Sendable WCSession's state here, then hop to the main actor with plain values.
+        let reachable = session.isReachable
+        // `didReceiveApplicationContext` only fires for context that arrives *after* activation, so
+        // pick up whatever the iPhone last pushed (it persists across launches) right now.
+        let pendingSnapshot = session.receivedApplicationContext["snapshot"] as? Data
+        Task { @MainActor in
+            isReachable = reachable
+            if let pendingSnapshot { apply(pendingSnapshot) }
+        }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
-        Task { @MainActor in isReachable = session.isReachable }
+        let reachable = session.isReachable
+        Task { @MainActor in isReachable = reachable }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {

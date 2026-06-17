@@ -2,18 +2,13 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage(AppAppearance.storageKey) private var appearanceRawValue = AppAppearance.system.rawValue
-    @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = false
+    @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = true
     @AppStorage(RemoteControlSettings.allowTextInputKey) private var allowsRemoteTextInput = false
     @AppStorage(RemoteControlSettings.confirmsDestructiveActionsKey) private var confirmsDestructiveRemoteActions = true
-    @AppStorage(RemoteControlSettings.encryptionEnabledKey) private var isEncryptionEnabled = false
-    @AppStorage(RemoteControlSettings.pairingCodeKey) private var pairingCode = ""
+    @AppStorage(RemoteControlSettings.encryptionEnabledKey) private var isEncryptionEnabled = true
 
-    /// Groups the 6-digit code as "482 917" for easier reading aloud / typing.
-    private var formattedCode: String {
-        guard pairingCode.count == 6 else { return pairingCode }
-        let mid = pairingCode.index(pairingCode.startIndex, offsetBy: 3)
-        return "\(pairingCode[..<mid]) \(pairingCode[mid...])"
-    }
+    private let trustStore = PairingTrustStore(role: "mac")
+    @State private var trustedDevices: [(id: String, name: String)] = []
 
     private var appearanceBinding: Binding<String> {
         Binding(
@@ -59,33 +54,41 @@ struct SettingsView: View {
             Section("End-to-End Encryption") {
                 Toggle("Require pairing code", isOn: $isEncryptionEnabled)
                     .disabled(!isRemoteControlEnabled)
-                    .onChange(of: isEncryptionEnabled) { _, enabled in
-                        if enabled && pairingCode.isEmpty {
-                            pairingCode = RemoteCrypto.randomPairingCode()
-                        }
-                    }
 
-                if isEncryptionEnabled {
-                    LabeledContent("Pairing code") {
-                        Text(formattedCode)
-                            .font(.system(.title3, design: .monospaced).bold())
-                            .textSelection(.enabled)
-                    }
-
-                    Button("Generate New Code") {
-                        pairingCode = RemoteCrypto.randomPairingCode()
-                    }
-                }
-
-                Text("When enabled, every command and update is sealed with AES-256-GCM. Enter this code on your iPhone to pair. Anyone without the code cannot read or control your sessions.")
+                Text("When on, each new iPhone pairs with a fresh 6-digit code shown on this Mac, and every command and update is sealed with AES-256-GCM. Trusted devices reconnect without a new code.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section("Trusted Devices") {
+                if trustedDevices.isEmpty {
+                    Text("No paired devices yet. Open the iPhone app and enter the code shown when it connects.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ForEach(trustedDevices, id: \.id) { device in
+                        HStack {
+                            Label(device.name, systemImage: "iphone")
+                            Spacer()
+                            Button("Forget") { forget(device.id) }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                }
             }
         }
         .formStyle(.grouped)
         .padding(20)
         .frame(width: 460)
+        .onAppear { trustedDevices = trustStore.trustedDevices }
+    }
+
+    /// Forgetting a device removes its remembered key, so it must pair with a fresh code next time.
+    private func forget(_ id: String) {
+        trustStore.forget(id)
+        trustedDevices = trustStore.trustedDevices
     }
 }
 

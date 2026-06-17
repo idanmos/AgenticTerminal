@@ -10,18 +10,61 @@ final class RemoteControlServer: NSObject {
     private(set) var connectedPeerNames: [String] = []
     private(set) var lastErrorMessage: String?
 
+    /// The fresh code currently being shown to pair a new device. Drives the Mac's pairing popup;
+    /// nil when no device is mid-pairing. Apple-style: one code per pairing, shown then discarded.
+    private(set) var pendingPairing: PendingPairing?
+
     @ObservationIgnored private weak var store: WorkspaceStore?
     @ObservationIgnored private var peerID: MCPeerID?
     @ObservationIgnored nonisolated(unsafe) private var session: MCSession?
     @ObservationIgnored private var advertiser: MCNearbyServiceAdvertiser?
     @ObservationIgnored private let encoder = JSONEncoder()
     @ObservationIgnored private let decoder = JSONDecoder()
-    @ObservationIgnored private var cryptoKey: SymmetricKey?
+
+    /// Verified per-peer keys. Each trusted phone has its own remembered secret, so there is no
+    /// single global key anymore.
+    @ObservationIgnored private var peerKeys: [MCPeerID: SymmetricKey] = [:]
+    /// In-flight code pairings: the fresh code and candidate key awaiting the phone's proof.
+    @ObservationIgnored private var pendingPeers: [MCPeerID: PendingPeer] = [:]
+    /// Device id reported by each connected phone (used to remember it once paired).
+    @ObservationIgnored private var peerDeviceIDs: [MCPeerID: String] = [:]
+    @ObservationIgnored private var peerNames: [MCPeerID: String] = [:]
     /// Per-peer live-output subscription: which session it is watching and the runtime observer token.
     @ObservationIgnored private var outputSubscriptions: [MCPeerID: (sessionID: UUID, token: UUID)] = [:]
 
-    /// Whether end-to-end encryption is active for this session.
-    var isEncrypted: Bool { cryptoKey != nil }
+    @ObservationIgnored private lazy var macID = PairingIdentity.selfID(role: "mac")
+    @ObservationIgnored private let trustStore = PairingTrustStore(role: "mac")
+
+    /// Whether new connections must complete a pairing-code handshake before issuing commands.
+    private var requiresPairing: Bool {
+        UserDefaults.standard.bool(forKey: RemoteControlSettings.encryptionEnabledKey)
+    }
+
+    private var hostDisplayName: String {
+        Host.current().localizedName ?? "Agentic Terminal"
+    }
+
+    /// A code being shown on the Mac to pair one device.
+    struct PendingPairing: Equatable {
+        let deviceName: String
+        let code: String
+        let peerDisplayName: String
+        var didFail = false
+
+        /// Groups the 6-digit code as "482 917" for easier reading aloud.
+        var formattedCode: String {
+            guard code.count == 6 else { return code }
+            let mid = code.index(code.startIndex, offsetBy: 3)
+            return "\(code[..<mid]) \(code[mid...])"
+        }
+    }
+
+    private struct PendingPeer {
+        let deviceID: String
+        let deviceName: String
+        let code: String
+        let candidateKey: SymmetricKey
+    }
 
     func configure(store: WorkspaceStore) {
         self.store = store
@@ -29,9 +72,8 @@ final class RemoteControlServer: NSObject {
 
     func start() {
         guard !isRunning else { return }
-        configureEncryption()
 
-        let displayName = "\(RemoteControlProtocol.macPeerPrefix) \(Host.current().localizedName ?? "Agentic Terminal")"
+        let displayName = "\(RemoteControlProtocol.macPeerPrefix) \(hostDisplayName)"
         let peerID = MCPeerID(displayName: displayName)
         let session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
         let advertiser = MCNearbyServiceAdvertiser(
@@ -59,6 +101,11 @@ final class RemoteControlServer: NSObject {
         advertiser = nil
         session = nil
         peerID = nil
+        peerKeys.removeAll()
+        pendingPeers.removeAll()
+        peerDeviceIDs.removeAll()
+        peerNames.removeAll()
+        pendingPairing = nil
         connectedPeerNames = []
         isRunning = false
     }
@@ -67,26 +114,99 @@ final class RemoteControlServer: NSObject {
         send(.snapshot(snapshot()), to: session?.connectedPeers ?? [])
     }
 
-    /// Re-reads the encryption settings. Call when the encryption toggle changes so a running
-    /// session picks up the new key (or drops it) without a restart.
-    func configureEncryption() {
-        let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: RemoteControlSettings.encryptionEnabledKey) else {
-            cryptoKey = nil
-            return
+    /// Dismisses the pairing popup and tells the phone the Mac cancelled. Bound to the popup's
+    /// Cancel button.
+    func cancelPendingPairing() {
+        guard let pending = pendingPairing else { return }
+        if let peer = session?.connectedPeers.first(where: { $0.displayName == pending.peerDisplayName }) {
+            pendingPeers[peer] = nil
+            sendPairing(.failed(reason: "The Mac cancelled pairing."), to: peer)
         }
-        cryptoKey = RemoteCrypto.deriveKey(pairingCode: Self.currentPairingCode())
+        pendingPairing = nil
     }
 
-    /// The persisted pairing code, generating and storing one on first use.
-    static func currentPairingCode() -> String {
-        let defaults = UserDefaults.standard
-        if let code = defaults.string(forKey: RemoteControlSettings.pairingCodeKey), !code.isEmpty {
-            return code
+    /// Trusted devices that may reconnect without a code. Surfaced in Settings for management.
+    var trustedDevices: [(id: String, name: String)] { trustStore.trustedDevices }
+
+    func forgetTrustedDevice(id: String) { trustStore.forget(id) }
+
+    // MARK: - Pairing handshake
+
+    private func handlePairing(_ message: PairingMessage, from peer: MCPeerID) {
+        switch message {
+        case .hello(let deviceID, let deviceName):
+            peerDeviceIDs[peer] = deviceID
+            peerNames[peer] = deviceName
+
+            guard requiresPairing else {
+                // Encryption disabled: trust the link as-is (legacy plaintext mode).
+                sendPairing(.paired, to: peer)
+                return
+            }
+
+            if let key = trustStore.key(for: deviceID) {
+                // Known device - reuse the remembered key; no code needed.
+                peerKeys[peer] = key
+                sendPairing(.resumed(macID: macID), to: peer)
+            } else {
+                beginCodePairing(for: peer, deviceID: deviceID, deviceName: deviceName)
+            }
+
+        case .needsCode:
+            // Phone could not resume (e.g. reinstalled). Treat it as new.
+            let deviceID = peerDeviceIDs[peer] ?? UUID().uuidString
+            let deviceName = peerNames[peer] ?? "iPhone"
+            beginCodePairing(for: peer, deviceID: deviceID, deviceName: deviceName)
+
+        case .confirm(let deviceID, let proof):
+            guard let pending = pendingPeers[peer] else {
+                sendPairing(.failed(reason: "Pairing expired. Reconnect to try again."), to: peer)
+                return
+            }
+            if let opened = RemoteCrypto.open(proof, with: pending.candidateKey),
+               opened == RemoteControlProtocol.pairingProof {
+                peerKeys[peer] = pending.candidateKey
+                peerDeviceIDs[peer] = deviceID
+                trustStore.remember(pending.candidateKey, for: deviceID, name: pending.deviceName)
+                pendingPeers[peer] = nil
+                clearPendingPairing(for: peer)
+                sendPairing(.paired, to: peer)
+                send(.snapshot(snapshot()), to: [peer])
+            } else {
+                markPendingPairingFailed(for: peer)
+                sendPairing(.failed(reason: "Incorrect code. Try again."), to: peer)
+            }
+
+        case .codeRequired, .resumed, .paired, .failed:
+            break // Mac -> Phone only.
         }
+    }
+
+    private func beginCodePairing(for peer: MCPeerID, deviceID: String, deviceName: String) {
         let code = RemoteCrypto.randomPairingCode()
-        defaults.set(code, forKey: RemoteControlSettings.pairingCodeKey)
-        return code
+        let key = RemoteCrypto.deriveKey(pairingCode: code)
+        pendingPeers[peer] = PendingPeer(deviceID: deviceID, deviceName: deviceName, code: code, candidateKey: key)
+        pendingPairing = PendingPairing(deviceName: deviceName, code: code, peerDisplayName: peer.displayName)
+        sendPairing(.codeRequired(macID: macID, macName: hostDisplayName), to: peer)
+    }
+
+    private func clearPendingPairing(for peer: MCPeerID) {
+        if pendingPairing?.peerDisplayName == peer.displayName { pendingPairing = nil }
+    }
+
+    private func markPendingPairingFailed(for peer: MCPeerID) {
+        guard var pending = pendingPairing, pending.peerDisplayName == peer.displayName else { return }
+        pending.didFail = true
+        pendingPairing = pending
+    }
+
+    private func cleanUp(peer: MCPeerID) {
+        unsubscribeOutput(for: peer)
+        peerKeys[peer] = nil
+        pendingPeers[peer] = nil
+        peerDeviceIDs[peer] = nil
+        peerNames[peer] = nil
+        clearPendingPairing(for: peer)
     }
 
     private func handle(_ command: RemoteCommand, from peerID: MCPeerID) {
@@ -229,25 +349,34 @@ final class RemoteControlServer: NSObject {
         return RemoteWorkspaceSnapshot(store: store)
     }
 
-    private func send(_ event: RemoteEvent, to peers: [MCPeerID]) {
-        guard let session, !peers.isEmpty else { return }
+    // MARK: - Transport
 
+    /// Sends an event to peers, sealing it per-peer with that peer's verified key. Peers that have
+    /// not finished pairing have no key, so `transmit` drops the send for them.
+    private func send(_ event: RemoteEvent, to peers: [MCPeerID]) {
+        guard let session, !peers.isEmpty, let payload = try? encoder.encode(event) else { return }
+        for peer in peers { transmit(payload: payload, to: peer, on: session) }
+    }
+
+    private func transmit(payload: Data, to peer: MCPeerID, on session: MCSession) {
+        let body: Data
+        if requiresPairing {
+            guard let key = peerKeys[peer], let sealed = RemoteCrypto.seal(payload, with: key) else { return }
+            body = sealed
+        } else {
+            body = payload
+        }
+        guard let frame = try? encoder.encode(RemoteFrame.data(body)) else { return }
         do {
-            let encoded = try encoder.encode(event)
-            let payload: Data
-            if let cryptoKey {
-                guard let sealed = RemoteCrypto.seal(encoded, with: cryptoKey) else {
-                    lastErrorMessage = "Could not encrypt remote update."
-                    return
-                }
-                payload = sealed
-            } else {
-                payload = encoded
-            }
-            try session.send(payload, toPeers: peers, with: .reliable)
+            try session.send(frame, toPeers: [peer], with: .reliable)
         } catch {
             lastErrorMessage = "Could not send remote update: \(error.localizedDescription)"
         }
+    }
+
+    private func sendPairing(_ message: PairingMessage, to peer: MCPeerID) {
+        guard let session, let frame = try? encoder.encode(RemoteFrame.pairing(message)) else { return }
+        try? session.send(frame, toPeers: [peer], with: .reliable)
     }
 
     nonisolated private func hopToMain(_ operation: @escaping @MainActor () -> Void) {
@@ -285,17 +414,12 @@ extension RemoteControlServer: MCSessionDelegate {
         didChange state: MCSessionState
     ) {
         hopToMain { [weak self] in
-            self?.connectedPeerNames = session.connectedPeers.map(\.displayName).sorted()
-            if state == .connected {
-                self?.send(.snapshot(self?.snapshot() ?? RemoteWorkspaceSnapshot(
-                    name: "Agentic Terminal",
-                    rootPath: "",
-                    sessions: [],
-                    selectedSessionID: nil,
-                    canReopenClosedSession: false
-                )), to: [peerID])
-            } else if state == .notConnected {
-                self?.unsubscribeOutput(for: peerID)
+            guard let self else { return }
+            connectedPeerNames = session.connectedPeers.map(\.displayName).sorted()
+            // The phone drives pairing by sending `.hello` once connected, so there is nothing to
+            // push here on `.connected` - we wait for the handshake.
+            if state == .notConnected {
+                cleanUp(peer: peerID)
             }
         }
     }
@@ -307,21 +431,31 @@ extension RemoteControlServer: MCSessionDelegate {
     ) {
         hopToMain { [weak self] in
             guard let self else { return }
-            let plaintext: Data
-            if let cryptoKey {
-                guard let opened = RemoteCrypto.open(data, with: cryptoKey) else {
-                    send(.error("Pairing code mismatch. Re-enter the code shown on your Mac."), to: [peerID])
+            guard let frame = try? decoder.decode(RemoteFrame.self, from: data) else {
+                lastErrorMessage = "Could not read remote frame."
+                return
+            }
+
+            switch frame {
+            case .pairing(let message):
+                handlePairing(message, from: peerID)
+
+            case .data(let body):
+                let plaintext: Data
+                if requiresPairing {
+                    guard let key = peerKeys[peerID], let opened = RemoteCrypto.open(body, with: key) else {
+                        // Not paired (or stale key) - ignore. Pairing must complete first.
+                        return
+                    }
+                    plaintext = opened
+                } else {
+                    plaintext = body
+                }
+                guard let command = try? decoder.decode(RemoteCommand.self, from: plaintext) else {
+                    send(.error("Could not read remote command."), to: [peerID])
                     return
                 }
-                plaintext = opened
-            } else {
-                plaintext = data
-            }
-            do {
-                let command = try decoder.decode(RemoteCommand.self, from: plaintext)
                 handle(command, from: peerID)
-            } catch {
-                send(.error("Could not read remote command."), to: [peerID])
             }
         }
     }
