@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import WatchConnectivity
 
 /// Watch-side counterpart to the iPhone's `WatchBridge`. Receives workspace snapshots from
@@ -11,11 +12,18 @@ final class WatchConnectivityClient: NSObject, ObservableObject {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
+    /// Subsystem "WatchClient" — stream with: `log stream --predicate 'subsystem == "AgenticWatch.Client"'`
+    nonisolated private static let log = Logger(subsystem: "AgenticWatch.Client", category: "wc")
+
     override init() {
         super.init()
-        guard WCSession.isSupported() else { return }
+        guard WCSession.isSupported() else {
+            Self.log.error("WCSession not supported")
+            return
+        }
         WCSession.default.delegate = self
         WCSession.default.activate()
+        Self.log.info("activate() called")
     }
 
     /// Sends a command to the iPhone. Uses live messaging when the phone is reachable, and falls
@@ -29,9 +37,14 @@ final class WatchConnectivityClient: NSObject, ObservableObject {
         }
     }
 
-    private func apply(_ data: Data) {
-        guard let snapshot = try? decoder.decode(RemoteWorkspaceSnapshot.self, from: data) else { return }
-        workspace = snapshot
+    private func apply(_ data: Data, source: String) {
+        do {
+            let snapshot = try decoder.decode(RemoteWorkspaceSnapshot.self, from: data)
+            workspace = snapshot
+            Self.log.info("apply(\(source, privacy: .public)): decoded snapshot, sessions=\(snapshot.sessions.count)")
+        } catch {
+            Self.log.error("apply(\(source, privacy: .public)): decode failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
 
@@ -46,19 +59,38 @@ extension WatchConnectivityClient: WCSessionDelegate {
         // `didReceiveApplicationContext` only fires for context that arrives *after* activation, so
         // pick up whatever the iPhone last pushed (it persists across launches) right now.
         let pendingSnapshot = session.receivedApplicationContext["snapshot"] as? Data
+        Self.log.info("""
+            activationDidComplete state=\(activationState.rawValue) \
+            error=\(error?.localizedDescription ?? "none", privacy: .public) \
+            reachable=\(reachable) pendingContext=\(pendingSnapshot == nil ? "nil" : "present", privacy: .public)
+            """)
         Task { @MainActor in
             isReachable = reachable
-            if let pendingSnapshot { apply(pendingSnapshot) }
+            if let pendingSnapshot { apply(pendingSnapshot, source: "activation-receivedContext") }
         }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         let reachable = session.isReachable
+        Self.log.info("reachabilityDidChange reachable=\(reachable)")
         Task { @MainActor in isReachable = reachable }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        guard let data = applicationContext["snapshot"] as? Data else { return }
-        Task { @MainActor in apply(data) }
+        guard let data = applicationContext["snapshot"] as? Data else {
+            Self.log.notice("didReceiveApplicationContext: no snapshot key")
+            return
+        }
+        Self.log.info("didReceiveApplicationContext: \(data.count) bytes")
+        Task { @MainActor in apply(data, source: "didReceiveApplicationContext") }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let data = message["snapshot"] as? Data else {
+            Self.log.notice("didReceiveMessage: no snapshot key")
+            return
+        }
+        Self.log.info("didReceiveMessage: \(data.count) bytes")
+        Task { @MainActor in apply(data, source: "didReceiveMessage") }
     }
 }

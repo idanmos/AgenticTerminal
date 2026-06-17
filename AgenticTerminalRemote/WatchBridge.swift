@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import WatchConnectivity
 
 /// Relays between the Apple Watch and the Mac. The Watch cannot run MultipeerConnectivity,
@@ -13,21 +14,56 @@ final class WatchBridge: NSObject, ObservableObject {
     /// reconnects after the workspace value has already settled (i.e. no further `onChange` fires).
     private var latestSnapshot: RemoteWorkspaceSnapshot?
 
+    /// Subsystem "WatchBridge" — stream with: `log stream --predicate 'subsystem == "AgenticRemote.WatchBridge"'`
+    nonisolated private static let log = Logger(subsystem: "AgenticRemote.WatchBridge", category: "wc")
+
     init(client: RemoteControlClient) {
         self.client = client
         super.init()
-        guard WCSession.isSupported() else { return }
+        guard WCSession.isSupported() else {
+            Self.log.error("WCSession not supported on this device")
+            return
+        }
         WCSession.default.delegate = self
         WCSession.default.activate()
+        Self.log.info("activate() called")
     }
 
     /// Pushes the latest workspace state to the Watch as application context (last-value-wins,
     /// delivered even when the Watch app is in the background).
     func sync(_ snapshot: RemoteWorkspaceSnapshot?) {
         latestSnapshot = snapshot
-        guard let snapshot, WCSession.default.activationState == .activated else { return }
-        guard let data = try? encoder.encode(snapshot) else { return }
-        try? WCSession.default.updateApplicationContext(["snapshot": data])
+        let session = WCSession.default
+        Self.log.info("""
+            sync: snapshot=\(snapshot == nil ? "nil" : "present", privacy: .public) \
+            sessions=\(snapshot?.sessions.count ?? -1) \
+            activation=\(session.activationState.rawValue) \
+            paired=\(session.isPaired) watchAppInstalled=\(session.isWatchAppInstalled) \
+            reachable=\(session.isReachable)
+            """)
+        guard let snapshot, session.activationState == .activated else {
+            Self.log.notice("sync: skipped (no snapshot or session not activated)")
+            return
+        }
+        guard let data = try? encoder.encode(snapshot) else {
+            Self.log.error("sync: failed to encode snapshot")
+            return
+        }
+        do {
+            try session.updateApplicationContext(["snapshot": data])
+            Self.log.info("sync: updateApplicationContext OK (\(data.count) bytes)")
+        } catch {
+            Self.log.error("sync: updateApplicationContext threw: \(error.localizedDescription, privacy: .public)")
+        }
+        // `updateApplicationContext` is the source of truth for background state, but it is
+        // documented as unreliable iPhone->Watch in the Simulator. When the Watch is reachable,
+        // also push live via `sendMessage` so updates land immediately (and at all, in the sim).
+        if session.isReachable {
+            session.sendMessage(["snapshot": data], replyHandler: nil) { error in
+                Self.log.error("sync: sendMessage failed: \(error.localizedDescription, privacy: .public)")
+            }
+            Self.log.info("sync: sendMessage sent (\(data.count) bytes)")
+        }
     }
 
     private func forwardToMac(_ data: Data) {
@@ -52,12 +88,19 @@ extension WatchBridge: WCSessionDelegate {
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: Error?
     ) {
+        Self.log.info("activationDidComplete state=\(activationState.rawValue) error=\(error?.localizedDescription ?? "none", privacy: .public)")
         // The Watch typically activates after the workspace has already settled, so re-push the
         // last snapshot now rather than waiting for the next `onChange`.
         Task { @MainActor in sync(latestSnapshot) }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Self.log.info("reachabilityDidChange reachable=\(session.isReachable)")
+        Task { @MainActor in sync(latestSnapshot) }
+    }
+
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Self.log.info("watchStateDidChange paired=\(session.isPaired) watchAppInstalled=\(session.isWatchAppInstalled)")
         Task { @MainActor in sync(latestSnapshot) }
     }
 

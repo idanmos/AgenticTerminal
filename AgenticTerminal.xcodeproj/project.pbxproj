@@ -8,41 +8,42 @@
 
 /* Begin PBXBuildFile section */
 		7A2000022DFF000200000001 /* WorkspaceStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000012DFF000200000001 /* WorkspaceStoreTests.swift */; };
-		7A2000412DFF000900000001 /* RemoteCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000402DFF000900000001 /* RemoteCryptoTests.swift */; };
 		7A2000122DFF000400000001 /* TerminalProcessingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000112DFF000400000001 /* TerminalProcessingTests.swift */; };
 		7A2000142DFF000400000001 /* ModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000132DFF000400000001 /* ModelsTests.swift */; };
 		7A2000162DFF000600000001 /* EmbeddedTerminalViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000152DFF000600000001 /* EmbeddedTerminalViewTests.swift */; };
 		7A2000182DFF000700000001 /* TerminalRuntimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000172DFF000700000001 /* TerminalRuntimeTests.swift */; };
 		7A20001A2DFF000800000001 /* ContentViewRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000192DFF000800000001 /* ContentViewRenderTests.swift */; };
+		7A2000412DFF000900000001 /* RemoteCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000402DFF000900000001 /* RemoteCryptoTests.swift */; };
 		7A3000022DFF000300000001 /* ActiveSessionCloseUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */; };
 		7AE0000000000000000003 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000002 /* SwiftTerm */; };
 		7AE0000000000000000005 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 7AE0000000000000000004 /* SwiftTerm */; };
 		7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
 		7B4000120000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
-		7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
-		7B4000240000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B4000140000000000000001 /* AgenticTerminalRemoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */; };
 		7B4000160000000000000001 /* RemoteControlClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000150000000000000001 /* RemoteControlClient.swift */; };
 		7B4000180000000000000001 /* RemoteRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000170000000000000001 /* RemoteRootView.swift */; };
 		7B40001A0000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B4000190000000000000001 /* Assets.xcassets */; };
-		7B5000910000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B5000900000000000000001 /* Assets.xcassets */; };
+		7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
+		7B4000240000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B4000260000000000000001 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000250000000000000001 /* WatchBridge.swift */; };
+		7B4000280000000000000001 /* RemoteTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000270000000000000001 /* RemoteTerminalView.swift */; };
+		7B40002A0000000000000001 /* RemoteTerminalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000290000000000000001 /* RemoteTerminalScreen.swift */; };
+		7B4000810000000000000001 /* AgenticTerminalWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 7B5000010000000000000001 /* AgenticTerminalWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7B5000110000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
-		7B5000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B5000140000000000000001 /* AgenticTerminalWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000130000000000000001 /* AgenticTerminalWatchApp.swift */; };
 		7B5000160000000000000001 /* WatchConnectivityClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000150000000000000001 /* WatchConnectivityClient.swift */; };
 		7B5000180000000000000001 /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000170000000000000001 /* WatchRootView.swift */; };
+		7B5000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B5000260000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 		7B5000270000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 		7B5000280000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
-		7B6000110000000000000001 /* PairingTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000100000000000000001 /* PairingTrustStore.swift */; };
-		7B6000120000000000000001 /* PairingTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000100000000000000001 /* PairingTrustStore.swift */; };
-		7B6000210000000000000001 /* PairingCodeEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000200000000000000001 /* PairingCodeEntryView.swift */; };
 		7B5000820000000000000001 /* WatchSessionList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000810000000000000001 /* WatchSessionList.swift */; };
 		7B5000840000000000000001 /* WatchSessionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000830000000000000001 /* WatchSessionRow.swift */; };
 		7B5000860000000000000001 /* WatchSessionDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000850000000000000001 /* WatchSessionDetail.swift */; };
-		7B4000280000000000000001 /* RemoteTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000270000000000000001 /* RemoteTerminalView.swift */; };
-		7B40002A0000000000000001 /* RemoteTerminalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000290000000000000001 /* RemoteTerminalScreen.swift */; };
+		7B5000910000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B5000900000000000000001 /* Assets.xcassets */; };
+		7B6000110000000000000001 /* PairingTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000100000000000000001 /* PairingTrustStore.swift */; };
+		7B6000120000000000000001 /* PairingTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000100000000000000001 /* PairingTrustStore.swift */; };
+		7B6000210000000000000001 /* PairingCodeEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000200000000000000001 /* PairingCodeEntryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -60,43 +61,64 @@
 			remoteGlobalIDString = 7A1000402DFF000100000001;
 			remoteInfo = AgenticTerminal;
 		};
+		7B4000830000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A1000002DFF000100000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7B5000300000000000000001;
+			remoteInfo = AgenticTerminalWatch;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7B4000820000000000000001 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				7B4000810000000000000001 /* AgenticTerminalWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		7A1000172DFF000100000001 /* AgenticTerminal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgenticTerminal.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A1000A12DFF000500000001 /* AgenticTerminal.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = AgenticTerminal.xctestplan; sourceTree = "<group>"; };
 		7A2000012DFF000200000001 /* WorkspaceStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStoreTests.swift; sourceTree = "<group>"; };
-		7A2000402DFF000900000001 /* RemoteCryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCryptoTests.swift; sourceTree = "<group>"; };
 		7A2000032DFF000200000001 /* AgenticTerminalTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AgenticTerminalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A2000112DFF000400000001 /* TerminalProcessingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalProcessingTests.swift; sourceTree = "<group>"; };
 		7A2000132DFF000400000001 /* ModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsTests.swift; sourceTree = "<group>"; };
 		7A2000152DFF000600000001 /* EmbeddedTerminalViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedTerminalViewTests.swift; sourceTree = "<group>"; };
 		7A2000172DFF000700000001 /* TerminalRuntimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalRuntimeTests.swift; sourceTree = "<group>"; };
 		7A2000192DFF000800000001 /* ContentViewRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViewRenderTests.swift; sourceTree = "<group>"; };
+		7A2000402DFF000900000001 /* RemoteCryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCryptoTests.swift; sourceTree = "<group>"; };
 		7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSessionCloseUITests.swift; sourceTree = "<group>"; };
 		7A3000032DFF000300000001 /* AgenticTerminalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AgenticTerminalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B4000010000000000000001 /* AgenticTerminalRemote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgenticTerminalRemote.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B4000100000000000000001 /* RemoteControlProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlProtocol.swift; sourceTree = "<group>"; };
-		7B4000220000000000000001 /* RemoteWorkspaceStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteWorkspaceStats.swift; sourceTree = "<group>"; };
 		7B4000130000000000000001 /* AgenticTerminalRemoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgenticTerminalRemoteApp.swift; sourceTree = "<group>"; };
 		7B4000150000000000000001 /* RemoteControlClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlClient.swift; sourceTree = "<group>"; };
 		7B4000170000000000000001 /* RemoteRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteRootView.swift; sourceTree = "<group>"; };
 		7B4000190000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		7B5000900000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7B40001B0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7B4000220000000000000001 /* RemoteWorkspaceStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteWorkspaceStats.swift; sourceTree = "<group>"; };
 		7B4000250000000000000001 /* WatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
+		7B4000270000000000000001 /* RemoteTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminalView.swift; sourceTree = "<group>"; };
+		7B4000290000000000000001 /* RemoteTerminalScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminalScreen.swift; sourceTree = "<group>"; };
 		7B5000010000000000000001 /* AgenticTerminalWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgenticTerminalWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B5000130000000000000001 /* AgenticTerminalWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgenticTerminalWatchApp.swift; sourceTree = "<group>"; };
 		7B5000150000000000000001 /* WatchConnectivityClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityClient.swift; sourceTree = "<group>"; };
 		7B5000170000000000000001 /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
 		7B5000250000000000000001 /* RemoteCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCrypto.swift; sourceTree = "<group>"; };
-		7B6000100000000000000001 /* PairingTrustStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingTrustStore.swift; sourceTree = "<group>"; };
-		7B6000200000000000000001 /* PairingCodeEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingCodeEntryView.swift; sourceTree = "<group>"; };
 		7B5000810000000000000001 /* WatchSessionList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionList.swift; sourceTree = "<group>"; };
 		7B5000830000000000000001 /* WatchSessionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionRow.swift; sourceTree = "<group>"; };
 		7B5000850000000000000001 /* WatchSessionDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionDetail.swift; sourceTree = "<group>"; };
-		7B4000270000000000000001 /* RemoteTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminalView.swift; sourceTree = "<group>"; };
-		7B4000290000000000000001 /* RemoteTerminalScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminalScreen.swift; sourceTree = "<group>"; };
+		7B5000900000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7B6000100000000000000001 /* PairingTrustStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingTrustStore.swift; sourceTree = "<group>"; };
+		7B6000200000000000000001 /* PairingCodeEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingCodeEntryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -225,6 +247,17 @@
 			path = AgenticTerminalRemote;
 			sourceTree = "<group>";
 		};
+		7B4000210000000000000001 /* RemoteShared */ = {
+			isa = PBXGroup;
+			children = (
+				7B4000100000000000000001 /* RemoteControlProtocol.swift */,
+				7B4000220000000000000001 /* RemoteWorkspaceStats.swift */,
+				7B5000250000000000000001 /* RemoteCrypto.swift */,
+				7B6000100000000000000001 /* PairingTrustStore.swift */,
+			);
+			path = RemoteShared;
+			sourceTree = "<group>";
+		};
 		7B5000200000000000000001 /* AgenticTerminalWatch */ = {
 			isa = PBXGroup;
 			children = (
@@ -237,17 +270,6 @@
 				7B5000900000000000000001 /* Assets.xcassets */,
 			);
 			path = AgenticTerminalWatch;
-			sourceTree = "<group>";
-		};
-		7B4000210000000000000001 /* RemoteShared */ = {
-			isa = PBXGroup;
-			children = (
-				7B4000100000000000000001 /* RemoteControlProtocol.swift */,
-				7B4000220000000000000001 /* RemoteWorkspaceStats.swift */,
-				7B5000250000000000000001 /* RemoteCrypto.swift */,
-				7B6000100000000000000001 /* PairingTrustStore.swift */,
-			);
-			path = RemoteShared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -319,10 +341,12 @@
 				7B4000400000000000000001 /* Sources */,
 				7B4000500000000000000001 /* Frameworks */,
 				7B4000600000000000000001 /* Resources */,
+				7B4000820000000000000001 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				7B4000840000000000000001 /* PBXTargetDependency */,
 			);
 			name = AgenticTerminalRemote;
 			packageProductDependencies = (
@@ -527,6 +551,11 @@
 			target = 7A1000402DFF000100000001 /* AgenticTerminal */;
 			targetProxy = 7A3000092DFF000300000001 /* PBXContainerItemProxy */;
 		};
+		7B4000840000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7B5000300000000000000001 /* AgenticTerminalWatch */;
+			targetProxy = 7B4000830000000000000001 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -658,6 +687,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -683,6 +713,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -706,6 +737,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -728,6 +760,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -749,6 +782,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -769,6 +803,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -791,6 +826,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AgenticTerminalRemote/Info.plist;
@@ -816,6 +852,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AgenticTerminalRemote/Info.plist;
@@ -841,6 +878,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Agentic;
@@ -868,6 +906,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Agentic;
