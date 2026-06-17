@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 struct WatchSessionDetail: View {
     @EnvironmentObject private var client: WatchConnectivityClient
@@ -25,6 +26,7 @@ struct WatchSessionDetail: View {
             Section("Quick reply") {
                 ForEach(quickReplies) { reply in
                     Button {
+                        WKInterfaceDevice.current().play(.click)
                         client.send(.sendInput(sessionID: session.id, text: reply.text + "\n"))
                     } label: {
                         Label(reply.label, systemImage: reply.systemImage)

@@ -66,6 +66,17 @@ final class WatchBridge: NSObject, ObservableObject {
         }
     }
 
+    /// Forwards a transient status line (the Mac's accepted/error reply) to the Watch as a live
+    /// message. Only sent when reachable - stale status has no value once the moment has passed.
+    func sendStatus(_ message: String) {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        session.sendMessage(["status": message], replyHandler: nil) { error in
+            Self.log.error("sendStatus failed: \(error.localizedDescription, privacy: .public)")
+        }
+        Self.log.info("sendStatus sent")
+    }
+
     private func forwardToMac(_ data: Data) {
         guard let command = try? decoder.decode(RemoteCommand.self, from: data) else { return }
         client.send(command)

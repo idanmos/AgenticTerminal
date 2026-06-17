@@ -18,6 +18,22 @@ struct WatchRootView: View {
             }
             .navigationTitle("Agentic")
         }
+        .overlay(alignment: .bottom) {
+            if let status = client.lastStatus {
+                Text(status)
+                    .font(.caption2)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: status) {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        client.clearStatus()
+                    }
+            }
+        }
+        .animation(.snappy, value: client.lastStatus)
     }
 }
 

@@ -8,6 +8,8 @@ import WatchConnectivity
 final class WatchConnectivityClient: NSObject, ObservableObject {
     @Published private(set) var workspace: RemoteWorkspaceSnapshot?
     @Published private(set) var isReachable = false
+    /// The most recent transient status line from the Mac (accepted/error), for a brief banner.
+    @Published var lastStatus: String?
 
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
@@ -35,6 +37,10 @@ final class WatchConnectivityClient: NSObject, ObservableObject {
         } else {
             WCSession.default.transferUserInfo(["command": data])
         }
+    }
+
+    func clearStatus() {
+        lastStatus = nil
     }
 
     private func apply(_ data: Data, source: String) {
@@ -86,11 +92,14 @@ extension WatchConnectivityClient: WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        guard let data = message["snapshot"] as? Data else {
-            Self.log.notice("didReceiveMessage: no snapshot key")
-            return
+        if let data = message["snapshot"] as? Data {
+            Self.log.info("didReceiveMessage: snapshot \(data.count) bytes")
+            Task { @MainActor in apply(data, source: "didReceiveMessage") }
+        } else if let status = message["status"] as? String {
+            Self.log.info("didReceiveMessage: status")
+            Task { @MainActor in lastStatus = status }
+        } else {
+            Self.log.notice("didReceiveMessage: unknown payload")
         }
-        Self.log.info("didReceiveMessage: \(data.count) bytes")
-        Task { @MainActor in apply(data, source: "didReceiveMessage") }
     }
 }

@@ -15,6 +15,9 @@ struct AgenticTerminalRemoteApp: App {
                 .onChange(of: client.workspace) { _, snapshot in
                     watchBridge?.sync(snapshot)
                 }
+                .onChange(of: client.lastMessage) { _, message in
+                    if let message { watchBridge?.sendStatus(message) }
+                }
         }
     }
 }
