@@ -40,6 +40,8 @@
 		7B5000820000000000000001 /* WatchSessionList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000810000000000000001 /* WatchSessionList.swift */; };
 		7B5000840000000000000001 /* WatchSessionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000830000000000000001 /* WatchSessionRow.swift */; };
 		7B5000860000000000000001 /* WatchSessionDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000850000000000000001 /* WatchSessionDetail.swift */; };
+		7B5000A20000000000000001 /* QuickReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000A10000000000000001 /* QuickReply.swift */; };
+		7B5000A40000000000000001 /* WatchInputComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000A30000000000000001 /* WatchInputComposer.swift */; };
 		7B5000910000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B5000900000000000000001 /* Assets.xcassets */; };
 		7B6000110000000000000001 /* PairingTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000100000000000000001 /* PairingTrustStore.swift */; };
 		7B6000120000000000000001 /* PairingTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000100000000000000001 /* PairingTrustStore.swift */; };
@@ -116,6 +118,8 @@
 		7B5000810000000000000001 /* WatchSessionList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionList.swift; sourceTree = "<group>"; };
 		7B5000830000000000000001 /* WatchSessionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionRow.swift; sourceTree = "<group>"; };
 		7B5000850000000000000001 /* WatchSessionDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionDetail.swift; sourceTree = "<group>"; };
+		7B5000A10000000000000001 /* QuickReply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickReply.swift; sourceTree = "<group>"; };
+		7B5000A30000000000000001 /* WatchInputComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchInputComposer.swift; sourceTree = "<group>"; };
 		7B5000900000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7B6000100000000000000001 /* PairingTrustStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingTrustStore.swift; sourceTree = "<group>"; };
 		7B6000200000000000000001 /* PairingCodeEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingCodeEntryView.swift; sourceTree = "<group>"; };
@@ -267,6 +271,8 @@
 				7B5000810000000000000001 /* WatchSessionList.swift */,
 				7B5000830000000000000001 /* WatchSessionRow.swift */,
 				7B5000850000000000000001 /* WatchSessionDetail.swift */,
+				7B5000A10000000000000001 /* QuickReply.swift */,
+				7B5000A30000000000000001 /* WatchInputComposer.swift */,
 				7B5000900000000000000001 /* Assets.xcassets */,
 			);
 			path = AgenticTerminalWatch;
@@ -535,6 +541,8 @@
 				7B5000820000000000000001 /* WatchSessionList.swift in Sources */,
 				7B5000840000000000000001 /* WatchSessionRow.swift in Sources */,
 				7B5000860000000000000001 /* WatchSessionDetail.swift in Sources */,
+				7B5000A20000000000000001 /* QuickReply.swift in Sources */,
+				7B5000A40000000000000001 /* WatchInputComposer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
