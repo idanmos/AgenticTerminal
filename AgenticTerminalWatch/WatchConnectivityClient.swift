@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import WatchConnectivity
+import WidgetKit
 
 /// Watch-side counterpart to the iPhone's `WatchBridge`. Receives workspace snapshots from
 /// the paired iPhone and sends `RemoteCommand`s back up for the iPhone to relay to the Mac.
@@ -48,9 +49,21 @@ final class WatchConnectivityClient: NSObject, ObservableObject {
             let snapshot = try decoder.decode(RemoteWorkspaceSnapshot.self, from: data)
             workspace = snapshot
             Self.log.info("apply(\(source, privacy: .public)): decoded snapshot, sessions=\(snapshot.sessions.count)")
+            updateWidget(snapshot)
         } catch {
             Self.log.error("apply(\(source, privacy: .public)): decode failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// Mirrors the snapshot into the shared App Group and refreshes the complication/Smart Stack.
+    private func updateWidget(_ snapshot: RemoteWorkspaceSnapshot) {
+        let attention = snapshot.sessions.filter { $0.status == .needsInput || $0.status == .blocked }.count
+        WatchWidgetSummary(
+            sessionCount: snapshot.sessions.count,
+            attentionCount: attention,
+            workspaceName: snapshot.name
+        ).save()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
