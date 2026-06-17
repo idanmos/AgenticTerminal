@@ -254,6 +254,20 @@ private struct SessionRemoteDetailView: View {
     @State private var input = ""
     @State private var isRenaming = false
     @State private var draftName = ""
+    @FocusState private var inputFocused: Bool
+
+    /// Control keys absent from the iOS keyboard, sent straight to the live session. Edit this set
+    /// to match the keys your agents need (e.g. add page-up/down or function keys).
+    private let terminalKeys: [TerminalKey] = [
+        TerminalKey(label: "esc", bytes: "\u{1B}"),
+        TerminalKey(label: "tab", bytes: "\t"),
+        TerminalKey(label: "⌃C", bytes: "\u{03}"),
+        TerminalKey(label: "⌃D", bytes: "\u{04}"),
+        TerminalKey(label: "↑", bytes: "\u{1B}[A"),
+        TerminalKey(label: "↓", bytes: "\u{1B}[B"),
+        TerminalKey(label: "←", bytes: "\u{1B}[D"),
+        TerminalKey(label: "→", bytes: "\u{1B}[C"),
+    ]
 
     var body: some View {
         List {
@@ -313,12 +327,14 @@ private struct SessionRemoteDetailView: View {
             }
 
             Section {
-                TextField("Type a command", text: $input, axis: .vertical)
-                    .lineLimit(1...5)
+                TextField("Type a command", text: $input)
                     .font(.system(.body, design: .monospaced))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.asciiCapable)
+                    .submitLabel(.send)
+                    .focused($inputFocused)
+                    .onSubmit { submitCommand(session) }
 
                 HStack(spacing: 12) {
                     Button {
@@ -358,6 +374,20 @@ private struct SessionRemoteDetailView: View {
                     Label("Rename", systemImage: "pencil")
                 }
             }
+            ToolbarItemGroup(placement: .keyboard) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(terminalKeys) { key in
+                            Button(key.label) {
+                                client.send(.sendInput(sessionID: session.id, text: key.bytes))
+                            }
+                            .buttonStyle(.bordered)
+                            .font(.system(.body, design: .monospaced))
+                        }
+                    }
+                }
+                Button("Done") { inputFocused = false }
+            }
         }
         .alert("Rename session", isPresented: $isRenaming) {
             TextField("Name", text: $draftName)
@@ -372,6 +402,22 @@ private struct SessionRemoteDetailView: View {
             Button("Cancel", role: .cancel) {}
         }
     }
+
+    /// Sends the typed command followed by a newline so it executes, then clears the field.
+    /// Invoked by the keyboard's Return ("send") key. The paperplane button still sends the
+    /// raw text without a newline, for filling interactive prompts without submitting.
+    private func submitCommand(_ session: RemoteSessionSnapshot) {
+        guard !input.isEmpty else { return }
+        client.send(.sendInput(sessionID: session.id, text: input + "\n"))
+        input = ""
+    }
+}
+
+/// A control key not present on the iOS keyboard, sent verbatim to the live session.
+private struct TerminalKey: Identifiable {
+    let label: String
+    let bytes: String
+    var id: String { label }
 }
 
 private struct RemoteStatsView: View {
