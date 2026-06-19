@@ -361,6 +361,34 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertNotNil(store.workspace.sessions[0].lastActivityAt)
     }
 
+    func testCorruptWorkspaceFileIsQuarantinedNotOverwritten() throws {
+        let url = temporaryPersistenceURL()
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("{ this is not valid workspace json".utf8).write(to: url)
+
+        let fallback = Workspace(
+            id: UUID(),
+            name: "Fresh Start",
+            rootPath: URL(fileURLWithPath: "/tmp"),
+            sessions: []
+        )
+        let store = WorkspaceStore(workspace: fallback, persistenceURL: url, requestNotifications: false)
+
+        // It fell back to the provided workspace rather than loading the unreadable data ...
+        XCTAssertEqual(store.workspace.name, "Fresh Start")
+        XCTAssertNotNil(store.lastErrorMessage, "the user should be told their data couldn't be read")
+
+        // ... and the unreadable bytes were preserved in a timestamped backup, not destroyed.
+        let directory = url.deletingLastPathComponent()
+        let backups = try FileManager.default
+            .contentsOfDirectory(atPath: directory.path)
+            .filter { $0.contains("corrupt") }
+        XCTAssertEqual(backups.count, 1, "the corrupt file must be quarantined exactly once")
+    }
+
     private func makeStore(
         sessions: [TerminalSession],
         persistenceURL: URL? = nil

@@ -45,7 +45,10 @@ enum GitWorkspaceInspector {
             .string(from: Date())
             .replacingOccurrences(of: ":", with: "")
             .replacingOccurrences(of: "-", with: "")
-        let branch = "codex/agentic-\(profile.rawValue.slugified)-\(timestamp)"
+        // Branch prefix is derived from the agent profile (this is a multi-CLI app, not codex-only),
+        // and carries a short random suffix so two worktrees created in the same second don't collide.
+        let suffix = String(UUID().uuidString.prefix(4)).lowercased()
+        let branch = "agentic/\(profile.rawValue.slugified)/\(timestamp)-\(suffix)"
         let worktreesRoot = root
             .deletingLastPathComponent()
             .appendingPathComponent(".agentic-terminal-worktrees", isDirectory: true)

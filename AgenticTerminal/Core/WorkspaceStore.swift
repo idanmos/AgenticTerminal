@@ -33,10 +33,29 @@ final class WorkspaceStore {
         self.persistenceURL = persistenceURL
         self.confirmsBusyClose = confirmsBusyClose
             ?? !UserDefaults.standard.bool(forKey: Self.suppressBusyCloseKey)
-        workspace = Self.loadWorkspace(from: persistenceURL) ?? initialWorkspace
+
+        // Distinguish "no file yet" (fresh install -> seed with the initial workspace) from
+        // "file present but unreadable" (corruption / schema drift). In the latter case we must
+        // NOT silently fall back to the sample and let the next save overwrite the user's real
+        // data: the bad file is quarantined to a timestamped backup first.
+        var recoveredBackupURL: URL?
+        switch Self.loadWorkspace(from: persistenceURL) {
+        case .loaded(let restored):
+            workspace = restored
+        case .absent:
+            workspace = initialWorkspace
+        case .recovered(let backupURL):
+            workspace = initialWorkspace
+            recoveredBackupURL = backupURL
+        }
+
         selectedSessionID = workspace.sessions.first?.id
         if requestNotifications {
             requestNotificationPermission()
+        }
+        if let recoveredBackupURL {
+            lastErrorMessage = "Your saved workspace couldn't be read and was backed up to "
+                + "\(recoveredBackupURL.lastPathComponent). Starting from a fresh workspace."
         }
         workspace.sessions.forEach { refreshMetadata(for: $0) }
     }
@@ -368,7 +387,7 @@ final class WorkspaceStore {
                 if isRunning {
                     self.workspace.sessions[index].lastLaunchedAt = Date()
                 }
-                self.persist()
+                self.schedulePersist()
             }
         }
         runtime.onActivity = { [weak self, sessionID = session.id] event in
@@ -377,6 +396,20 @@ final class WorkspaceStore {
             }
         }
         return runtime
+    }
+
+    /// Feeds a structured hook supervision event (from `HookSupervisor`) into the same status
+    /// pipeline the TTY classifier uses - so Claude Code sessions get ground-truth blocked/waiting
+    /// signals instead of scraped guesses. The classifier remains the fallback for CLIs without hooks.
+    func ingestSupervisionEvent(_ event: HookSupervisionEvent, for sessionID: TerminalSession.ID) {
+        switch event {
+        case .needsPermission(let message):
+            handleRuntimeEvent(.blocked(message), for: sessionID)
+        case .waitingForInput(let message):
+            handleRuntimeEvent(.attention(message), for: sessionID)
+        case .turnFinished, .started, .ended, .ignored:
+            break
+        }
     }
 
     private func handleRuntimeEvent(_ event: TerminalRuntimeEvent, for sessionID: TerminalSession.ID) {
@@ -406,16 +439,25 @@ final class WorkspaceStore {
             deliverNotification(title: workspace.sessions[index].title, body: message)
         }
 
-        persist()
+        schedulePersist()
     }
 
+    /// Per-session in-flight git/lsof inspection, so a burst of activity or selection changes
+    /// cancels-and-replaces rather than spawning overlapping subprocess storms whose results race
+    /// to write `sessionMetadata` out of order.
+    @ObservationIgnored private var metadataTasks: [TerminalSession.ID: Task<Void, Never>] = [:]
+
     func refreshMetadata(for session: TerminalSession) {
-        Task {
-            let metadata = await GitWorkspaceInspector.inspect(
-                cwd: session.cwd,
-                processGroupID: runtimes[session.id]?.processGroupID
-            )
-            sessionMetadata[session.id] = metadata
+        let id = session.id
+        let cwd = session.cwd
+        let processGroupID = runtimes[id]?.processGroupID
+
+        metadataTasks[id]?.cancel()
+        metadataTasks[id] = Task { [weak self] in
+            let metadata = await GitWorkspaceInspector.inspect(cwd: cwd, processGroupID: processGroupID)
+            guard !Task.isCancelled, let self else { return }
+            self.sessionMetadata[id] = metadata
+            self.metadataTasks[id] = nil
         }
     }
 
@@ -424,6 +466,29 @@ final class WorkspaceStore {
             try Self.writeWorkspace(workspace, to: persistenceURL)
         } catch {
             lastErrorMessage = "Could not save workspace: \(error.localizedDescription)"
+        }
+    }
+
+    @ObservationIgnored private var persistTask: Task<Void, Never>?
+
+    /// Debounced, off-MainActor persistence for high-frequency callers (runtime activity/status
+    /// events). Coalesces a burst into a single write of the latest snapshot, so a chatty agent
+    /// never stalls the UI with synchronous JSON encoding + disk writes on the main actor. User
+    /// actions that may be read back immediately still call `persist()` synchronously.
+    private func schedulePersist() {
+        let snapshot = workspace
+        let url = persistenceURL
+        persistTask?.cancel()
+        persistTask = Task.detached(priority: .utility) { [weak self] in
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            guard !Task.isCancelled else { return }
+            do {
+                try WorkspaceStore.writeWorkspace(snapshot, to: url)
+            } catch {
+                await MainActor.run {
+                    self?.lastErrorMessage = "Could not save workspace: \(error.localizedDescription)"
+                }
+            }
         }
     }
 
@@ -438,9 +503,36 @@ final class WorkspaceStore {
         try data.write(to: url, options: .atomic)
     }
 
-    private static func loadWorkspace(from url: URL) -> Workspace? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(Workspace.self, from: data)
+    /// The result of attempting to restore the persisted workspace, separating "nothing saved yet"
+    /// from "saved data is unreadable" so the caller never destroys recoverable user data.
+    enum WorkspaceLoadOutcome {
+        case loaded(Workspace)
+        case absent
+        case recovered(backupURL: URL)
+    }
+
+    private static func loadWorkspace(from url: URL) -> WorkspaceLoadOutcome {
+        guard FileManager.default.fileExists(atPath: url.path),
+              let data = try? Data(contentsOf: url) else {
+            return .absent
+        }
+
+        if let workspace = try? JSONDecoder().decode(Workspace.self, from: data) {
+            return .loaded(workspace)
+        }
+
+        // The file exists but won't decode (corruption, partial write, or a schema-incompatible
+        // change). Quarantine it to a timestamped sibling so the next save can't overwrite it, and
+        // tell the caller a fresh start was forced.
+        let backupURL = url.deletingPathExtension()
+            .appendingPathExtension("corrupt-\(Int(Date().timeIntervalSince1970)).json")
+        do {
+            try FileManager.default.moveItem(at: url, to: backupURL)
+            return .recovered(backupURL: backupURL)
+        } catch {
+            // Could not move it aside; treat as absent rather than risk overwriting in place.
+            return .absent
+        }
     }
 
     private static func makePersistenceURL() -> URL {
