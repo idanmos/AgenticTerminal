@@ -112,4 +112,116 @@ final class TerminalProcessingTests: XCTestCase {
 
         XCTAssertEqual(classifier.classify("build succeeded"), .output)
     }
+
+    func testActivityClassifierDoesNotOvermatchSubstrings() {
+        let classifier = TerminalActivityClassifier()
+
+        // Whole-word matching: these must NOT fire, unlike the old bare-substring classifier that
+        // matched "allow" inside "allowed", "approve" inside "approved", "blocked" in "unblocked".
+        XCTAssertEqual(classifier.classify("The operation was allowed and approved."), .output)
+        XCTAssertEqual(classifier.classify("The hook was unblocked successfully."), .output)
+    }
+
+    func testActivityClassifierStillMatchesWholeWordTokens() {
+        let classifier = TerminalActivityClassifier()
+
+        XCTAssertEqual(classifier.classify("Allow this tool?"), .attention("Needs input: Allow this tool?"))
+    }
+
+    // MARK: - Claude Code hook event interpretation
+
+    private func event(_ name: String, notificationType: String? = nil, message: String? = nil, tool: String? = nil) -> HookEvent {
+        HookEvent(sessionID: "s1", hookEventName: name, cwd: "/tmp", message: message,
+                  notificationType: notificationType, toolName: tool, transcriptPath: nil)
+    }
+
+    func testHookInterpreterMapsPermissionPromptToBlocked() {
+        let result = HookEventInterpreter.interpret(event("Notification", notificationType: "permission_prompt", message: "Allow Bash?"))
+        XCTAssertEqual(result, .needsPermission("Allow Bash?"))
+    }
+
+    func testHookInterpreterMapsIdlePromptToWaiting() {
+        let result = HookEventInterpreter.interpret(event("Notification", notificationType: "idle_prompt", message: "Waiting for your input"))
+        XCTAssertEqual(result, .waitingForInput("Waiting for your input"))
+    }
+
+    func testHookInterpreterMapsStopToTurnFinished() {
+        XCTAssertEqual(HookEventInterpreter.interpret(event("Stop")), .turnFinished)
+    }
+
+    func testHookInterpreterIgnoresGranularEvents() {
+        XCTAssertEqual(HookEventInterpreter.interpret(event("PreToolUse", tool: "Bash")), .ignored)
+        XCTAssertEqual(HookEventInterpreter.interpret(event("PostToolUse")), .ignored)
+        XCTAssertEqual(HookEventInterpreter.interpret(event("SomeFutureEvent")), .ignored)
+    }
+
+    func testHookInterpreterTreatsUntypedPermissionNotificationAsBlocked() {
+        // No notification_type, but the message mentions permission -> treat as a block.
+        let result = HookEventInterpreter.interpret(event("Notification", message: "Claude needs permission to run rm"))
+        XCTAssertEqual(result, .needsPermission("Claude needs permission to run rm"))
+    }
+
+    func testHookInterpreterFallsBackToToolNameWhenNoMessage() {
+        let result = HookEventInterpreter.interpret(event("Notification", notificationType: "permission_prompt", tool: "Edit"))
+        XCTAssertEqual(result, .needsPermission("Permission requested for Edit"))
+    }
+
+    // MARK: - Claude settings.json hook installer (pure merge)
+
+    func testInstallerMergesHookIntoEmptySettings() {
+        let url = "http://127.0.0.1:9999/agentic-hook/abc"
+        let merged = ClaudeHooksInstaller.merging(into: [:], url: url)
+        let hooks = merged["hooks"] as? [String: Any]
+        XCTAssertNotNil(hooks)
+        for event in ClaudeHooksInstaller.managedEvents {
+            let groups = hooks?[event] as? [[String: Any]]
+            XCTAssertEqual(groups?.count, 1)
+            let inner = groups?.first?["hooks"] as? [[String: Any]]
+            XCTAssertEqual(inner?.first?["url"] as? String, url)
+        }
+    }
+
+    func testInstallerReplacesOwnEntryInsteadOfDuplicating() {
+        let url = "http://127.0.0.1:9999/agentic-hook/abc"
+        let once = ClaudeHooksInstaller.merging(into: [:], url: url)
+        let twice = ClaudeHooksInstaller.merging(into: once, url: url)
+        let groups = (twice["hooks"] as? [String: Any])?["Notification"] as? [[String: Any]]
+        XCTAssertEqual(groups?.count, 1, "re-installing must not duplicate our entry")
+    }
+
+    func testInstallerPreservesOtherKeysAndHooks() {
+        let url = "http://127.0.0.1:9999/agentic-hook/abc"
+        let settings: [String: Any] = [
+            "model": "opus",
+            "hooks": ["Notification": [["hooks": [["type": "command", "command": "echo hi"]]]]]
+        ]
+        let merged = ClaudeHooksInstaller.merging(into: settings, url: url)
+        XCTAssertEqual(merged["model"] as? String, "opus")
+        let notif = (merged["hooks"] as? [String: Any])?["Notification"] as? [[String: Any]]
+        XCTAssertEqual(notif?.count, 2, "the user's existing command hook must be kept alongside ours")
+
+        let removed = ClaudeHooksInstaller.removingManagedHooks(from: merged)
+        let afterRemoval = (removed["hooks"] as? [String: Any])?["Notification"] as? [[String: Any]]
+        XCTAssertEqual(afterRemoval?.count, 1, "removal strips only our entry")
+        XCTAssertEqual(removed["model"] as? String, "opus")
+    }
+
+    // MARK: - HTTP request parsing
+
+    func testHTTPParserParsesCompletePost() {
+        let raw = "POST /agentic-hook/tok HTTP/1.1\r\nContent-Length: 7\r\n\r\n{\"a\":1}"
+        let parsed = HTTPRequestParser.parse(Data(raw.utf8))
+        XCTAssertEqual(parsed?.method, "POST")
+        XCTAssertEqual(parsed?.path, "/agentic-hook/tok")
+        XCTAssertEqual(parsed?.body, Data("{\"a\":1}".utf8))
+    }
+
+    func testHTTPParserWaitsForIncompleteBody() {
+        let raw = "POST / HTTP/1.1\r\nContent-Length: 10\r\n\r\n{\"a\":1}"
+        XCTAssertNil(HTTPRequestParser.parse(Data(raw.utf8)), "must wait until the full body arrives")
+    }
+
+    func testHTTPParserReturnsNilWithoutHeaderTerminator() {
+        XCTAssertNil(HTTPRequestParser.parse(Data("POST / HTTP/1.1\r\n".utf8)))
+    }
 }

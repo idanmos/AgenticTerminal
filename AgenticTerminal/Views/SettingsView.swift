@@ -5,9 +5,9 @@ struct SettingsView: View {
     @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = true
     @AppStorage(RemoteControlSettings.allowTextInputKey) private var allowsRemoteTextInput = false
     @AppStorage(RemoteControlSettings.confirmsDestructiveActionsKey) private var confirmsDestructiveRemoteActions = true
-    @AppStorage(RemoteControlSettings.encryptionEnabledKey) private var isEncryptionEnabled = true
 
     private let trustStore = PairingTrustStore(role: "mac")
+    private let hooks = HookSupervisor.shared
     @State private var trustedDevices: [(id: String, name: String)] = []
 
     private var appearanceBinding: Binding<String> {
@@ -52,10 +52,38 @@ struct SettingsView: View {
             }
 
             Section("End-to-End Encryption") {
-                Toggle("Require pairing code", isOn: $isEncryptionEnabled)
-                    .disabled(!isRemoteControlEnabled)
+                Label("Always on", systemImage: "lock.fill")
+                    .foregroundStyle(.green)
 
-                Text("When on, each new iPhone pairs with a fresh 6-digit code shown on this Mac, and every command and update is sealed with AES-256-GCM. Trusted devices reconnect without a new code.")
+                Text("Every new iPhone pairs with a fresh 6-digit code shown on this Mac. Pairing performs an authenticated Diffie-Hellman key exchange, and every command and update is sealed with AES-256-GCM - so captured traffic stays unreadable even if the code is later guessed. Trusted devices reconnect without a new code, and only paired devices can issue commands.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section("Claude Code Hooks") {
+                HStack {
+                    Label(hooks.isInstalled ? "Installed" : "Not installed",
+                          systemImage: hooks.isInstalled ? "checkmark.seal.fill" : "seal")
+                        .foregroundStyle(hooks.isInstalled ? .green : .secondary)
+                    Spacer()
+                    if hooks.isInstalled {
+                        Button("Remove") { hooks.uninstallHooks() }
+                            .buttonStyle(.borderless)
+                    } else {
+                        Button("Install") { hooks.installHooks() }
+                            .buttonStyle(.borderless)
+                            .disabled(hooks.listenerURL == nil)
+                    }
+                }
+
+                if let error = hooks.lastError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                Text("Installs an HTTP hook in your Claude Code settings.json so blocked/waiting/done events come from Claude Code's own lifecycle hooks instead of scraping terminal output. The listener is loopback-only (127.0.0.1) and token-protected; your settings.json is backed up before any change.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

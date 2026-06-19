@@ -39,6 +39,7 @@ struct ContentView: View {
             RemoteControlSettings.registerDefaults()
             remoteControlServer.configure(store: store)
             updateRemoteControlServer()
+            HookSupervisor.shared.start(store: store)
         }
         .onChange(of: isRemoteControlEnabled) { _, _ in
             updateRemoteControlServer()
