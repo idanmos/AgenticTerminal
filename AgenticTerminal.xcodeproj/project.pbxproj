@@ -40,6 +40,7 @@
 		7B5000260000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 		7B4000E10000000000000001 /* AgentActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000E00000000000000001 /* AgentActivityAttributes.swift */; };
 		7B4000E30000000000000001 /* LiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000E20000000000000001 /* LiveActivityController.swift */; };
+		7B4000E50000000000000001 /* AppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000E40000000000000001 /* AppIntents.swift */; };
 		7D0000140000000000000001 /* AgenticTerminalWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0000130000000000000001 /* AgenticTerminalWidgetBundle.swift */; };
 		7D0000160000000000000001 /* AgentLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0000150000000000000001 /* AgentLiveActivity.swift */; };
 		7D0000E10000000000000001 /* AgentActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000E00000000000000001 /* AgentActivityAttributes.swift */; };
@@ -180,6 +181,7 @@
 		7D0000150000000000000001 /* AgentLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentLiveActivity.swift; sourceTree = "<group>"; };
 		7D00001B0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7B4000E20000000000000001 /* LiveActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityController.swift; sourceTree = "<group>"; };
+		7B4000E40000000000000001 /* AppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIntents.swift; sourceTree = "<group>"; };
 		7C0000130000000000000001 /* AgenticTerminalWatchWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgenticTerminalWatchWidget.swift; sourceTree = "<group>"; };
 		7C00001B0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7C00001C0000000000000001 /* AgenticTerminalWatchWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AgenticTerminalWatchWidget.entitlements; sourceTree = "<group>"; };
@@ -328,6 +330,7 @@
 				7B4000290000000000000001 /* RemoteTerminalScreen.swift */,
 				7B4000250000000000000001 /* WatchBridge.swift */,
 				7B4000E20000000000000001 /* LiveActivityController.swift */,
+				7B4000E40000000000000001 /* AppIntents.swift */,
 				7B40001B0000000000000001 /* Info.plist */,
 				7B4000F00000000000000001 /* PrivacyInfo.xcprivacy */,
 				7B4000190000000000000001 /* Assets.xcassets */,
@@ -700,6 +703,7 @@
 				7B40002A0000000000000001 /* RemoteTerminalScreen.swift in Sources */,
 				7B4000E10000000000000001 /* AgentActivityAttributes.swift in Sources */,
 				7B4000E30000000000000001 /* LiveActivityController.swift in Sources */,
+				7B4000E50000000000000001 /* AppIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

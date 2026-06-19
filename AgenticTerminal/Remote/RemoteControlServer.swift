@@ -294,6 +294,11 @@ final class RemoteControlServer: NSObject {
             send(.accepted("Sent interrupt to \(session.title)."), to: [peerID])
             broadcastSnapshot()
 
+        case .interruptAll:
+            store.interruptAllActiveSessions()
+            send(.accepted("Stopped all agents."), to: [peerID])
+            broadcastSnapshot()
+
         case .duplicate(let sessionID):
             guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
                 send(.error("Session not found."), to: [peerID])

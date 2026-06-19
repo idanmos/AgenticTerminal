@@ -137,6 +137,8 @@ enum RemoteCommand: Codable, Hashable {
     case launch(profile: RemoteProfile)
     case focus(sessionID: UUID)
     case interrupt(sessionID: UUID)
+    /// Fleet panic stop - interrupt every active agent at once.
+    case interruptAll
     case duplicate(sessionID: UUID)
     case close(sessionID: UUID)
     case reopenLastClosed

@@ -57,10 +57,15 @@ final class RemoteControlClient: NSObject, ObservableObject {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
+    /// The live client instance, so App Intents (Siri/Shortcuts/Control Center) can reach the active
+    /// LAN connection. Weak: the app's @StateObject owns the lifecycle.
+    static private(set) weak var current: RemoteControlClient?
+
     override init() {
         super.init()
         session.delegate = self
         browser.delegate = self
+        Self.current = self
     }
 
     func startBrowsing() {
