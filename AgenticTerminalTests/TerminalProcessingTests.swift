@@ -256,6 +256,67 @@ final class TerminalProcessingTests: XCTestCase {
         XCTAssertEqual(CostCalculator.cost(usage, model: "claude-opus-4-8"), 0.305, accuracy: 1e-9)
     }
 
+    // MARK: - Unified diff parsing + merge readiness
+
+    func testUnifiedDiffParserHandlesModifiedAndAddedFiles() {
+        let diff = [
+            "diff --git a/Foo.swift b/Foo.swift",
+            "index 111..222 100644",
+            "--- a/Foo.swift",
+            "+++ b/Foo.swift",
+            "@@ -1,3 +1,3 @@",
+            " let a = 1",
+            "-let b = 2",
+            "+let b = 3",
+            "diff --git a/New.swift b/New.swift",
+            "new file mode 100644",
+            "--- /dev/null",
+            "+++ b/New.swift",
+            "@@ -0,0 +1 @@",
+            "+print(\"hi\")",
+        ].joined(separator: "\n")
+
+        let files = UnifiedDiffParser.parse(diff)
+        XCTAssertEqual(files.count, 2)
+        XCTAssertEqual(files[0].path, "Foo.swift")
+        XCTAssertEqual(files[0].status, .modified)
+        XCTAssertEqual(files[0].insertions, 1)
+        XCTAssertEqual(files[0].deletions, 1)
+        XCTAssertEqual(files[1].path, "New.swift")
+        XCTAssertEqual(files[1].status, .added)
+        XCTAssertEqual(files[1].insertions, 1)
+    }
+
+    func testMergeReadinessFlagsSecretsAndConflicts() {
+        let diff = [
+            "diff --git a/config.env b/config.env",
+            "--- a/config.env",
+            "+++ b/config.env",
+            "@@ -0,0 +1,2 @@",
+            "+api_key = \"ABCDEFGHIJKLMNOPQRST123456\"",
+            "+<<<<<<< HEAD",
+        ].joined(separator: "\n")
+
+        let readiness = MergeReadiness.evaluate(WorkspaceDiff(files: UnifiedDiffParser.parse(diff), isDirty: false))
+        XCTAssertTrue(readiness.hasConflictMarkers)
+        XCTAssertFalse(readiness.possibleSecrets.isEmpty)
+        XCTAssertFalse(readiness.isReady)
+    }
+
+    func testMergeReadinessCleanCommittedDiffIsReady() {
+        let diff = [
+            "diff --git a/Foo.swift b/Foo.swift",
+            "--- a/Foo.swift",
+            "+++ b/Foo.swift",
+            "@@ -1 +1 @@",
+            "-let a = 1",
+            "+let a = 2",
+        ].joined(separator: "\n")
+
+        let readiness = MergeReadiness.evaluate(WorkspaceDiff(files: UnifiedDiffParser.parse(diff), isDirty: false))
+        XCTAssertTrue(readiness.isReady)
+    }
+
     func testCostSummarizeDedupesByMessageIdAndSkipsNonUsageLines() {
         let jsonl = """
         {"type":"assistant","message":{"id":"m1","model":"claude-opus-4-8","usage":{"input_tokens":1000,"output_tokens":2000,"cache_read_input_tokens":500000}}}

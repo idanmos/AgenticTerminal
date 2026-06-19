@@ -20,6 +20,8 @@ final class WorkspaceStore {
     private(set) var recentlyClosed: [TerminalSession] = []
     /// Non-nil while a "close a busy session?" confirmation dialog should be shown for this session.
     var pendingCloseConfirmation: TerminalSession?
+    /// Non-nil while the diff/merge-readiness review panel should be shown for this session.
+    var sessionToReview: TerminalSession?
     /// Whether closing a busy (running / waiting / blocked) session prompts for confirmation.
     var confirmsBusyClose: Bool
 

@@ -55,6 +55,10 @@ struct SidebarView: View {
                                 store.markRunning(session)
                             }
 
+                            Button("Review Changes…") {
+                                store.sessionToReview = session
+                            }
+
                             Button("Duplicate") {
                                 store.duplicateSession(session)
                             }

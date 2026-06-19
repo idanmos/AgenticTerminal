@@ -59,6 +59,30 @@ enum GitWorkspaceInspector {
         return worktree
     }
 
+    /// The changes an agent made on its worktree branch: diff against the merge-base with the base
+    /// branch (main/master), falling back to uncommitted-vs-HEAD when there's no base branch.
+    static func diff(cwd: URL) async -> WorkspaceDiff? {
+        let base = await firstExistingRef(["main", "master"], cwd: cwd)
+        var diffArguments = ["diff", "--no-color", "HEAD"]
+        if let base, let mergeBase = await runGit(["merge-base", "HEAD", base], cwd: cwd), !mergeBase.isEmpty {
+            diffArguments = ["diff", "--no-color", mergeBase]
+        }
+
+        guard let raw = await runGit(diffArguments, cwd: cwd) else { return nil }
+        let files = UnifiedDiffParser.parse(raw)
+        let isDirty = (await runGit(["status", "--porcelain"], cwd: cwd)).map { !$0.isEmpty } ?? false
+        return WorkspaceDiff(files: files, isDirty: isDirty)
+    }
+
+    private static func firstExistingRef(_ refs: [String], cwd: URL) async -> String? {
+        for ref in refs {
+            if let value = await runGit(["rev-parse", "--verify", "--quiet", ref], cwd: cwd), !value.isEmpty {
+                return ref
+            }
+        }
+        return nil
+    }
+
     private static func runGit(_ arguments: [String], cwd: URL) async -> String? {
         try? await runGitThrowing(arguments, cwd: cwd)
     }

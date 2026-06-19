@@ -30,6 +30,12 @@ struct ContentView: View {
             InboxView(onClose: { isInboxPresented = false })
                 .environment(store)
         }
+        .sheet(item: Binding(
+            get: { store.sessionToReview },
+            set: { store.sessionToReview = $0 }
+        )) { session in
+            DiffReviewView(session: session, onClose: { store.sessionToReview = nil })
+        }
         .sheet(isPresented: Binding(
             get: { remoteControlServer.pendingPairing != nil },
             set: { presented in if !presented { remoteControlServer.cancelPendingPairing() } }
