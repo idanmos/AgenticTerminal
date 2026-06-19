@@ -9,6 +9,8 @@ struct SettingsView: View {
     private let trustStore = PairingTrustStore(role: "mac")
     private let hooks = HookSupervisor.shared
     @State private var trustedDevices: [(id: String, name: String)] = []
+    @AppStorage(CostCapSettings.perSessionCapKey) private var perSessionCapUSD = 0.0
+    @AppStorage(CostCapSettings.fleetCapKey) private var fleetCapUSD = 0.0
 
     private var appearanceBinding: Binding<String> {
         Binding(
@@ -60,6 +62,34 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            Section("Cost Guardrails") {
+                HStack {
+                    Text("Per-session cap")
+                    Spacer()
+                    Text("$")
+                        .foregroundStyle(.secondary)
+                    TextField("0 = off", value: $perSessionCapUSD, format: .number)
+                        .frame(width: 70)
+                        .multilineTextAlignment(.trailing)
+                }
+                HStack {
+                    Text("Fleet cap (all sessions)")
+                    Spacer()
+                    Text("$")
+                        .foregroundStyle(.secondary)
+                    TextField("0 = off", value: $fleetCapUSD, format: .number)
+                        .frame(width: 70)
+                        .multilineTextAlignment(.trailing)
+                }
+
+                Text("When an agent's local spend crosses its cap, Agentic Terminal interrupts it (Ctrl-C) and marks it Paused, then alerts you. Cost is computed locally from each agent's transcript. Set 0 to disable. Recoverable - select or restart the agent to resume.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .onChange(of: perSessionCapUSD) { _, _ in HookSupervisor.shared.rearmCostCaps() }
+            .onChange(of: fleetCapUSD) { _, _ in HookSupervisor.shared.rearmCostCaps() }
 
             Section("Claude Code Hooks") {
                 HStack {

@@ -110,6 +110,8 @@ private struct TerminalPaneHeader: View {
             return .orange
         case .blocked:
             return .yellow
+        case .paused:
+            return .purple
         case .failed:
             return .red
         case .exited:

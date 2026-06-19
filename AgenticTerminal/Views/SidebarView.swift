@@ -258,6 +258,8 @@ private struct SessionRow: View {
             return .orange
         case .blocked:
             return .yellow
+        case .paused:
+            return .purple
         case .failed:
             return .red
         case .exited:

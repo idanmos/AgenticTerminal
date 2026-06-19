@@ -305,6 +305,7 @@ final class WorkspaceStore {
             return
         }
 
+        cappedSessionIDs.remove(session.id) // restarting re-arms this session's cost cap
         var launchedSession = session
         launchedSession.status = .running
         launchedSession.lastLaunchedAt = Date()
@@ -386,7 +387,7 @@ final class WorkspaceStore {
         guard let index = workspace.sessions.firstIndex(where: { $0.id == sessionID }) else { return }
         workspace.sessions[index].unreadCount = 0
         workspace.sessions[index].lastNotification = nil
-        if workspace.sessions[index].status == .needsInput || workspace.sessions[index].status == .blocked {
+        if [.needsInput, .blocked, .paused].contains(workspace.sessions[index].status) {
             workspace.sessions[index].status = runtimes[sessionID]?.isRunning == true ? .running : .ready
         }
         persist()
@@ -493,9 +494,63 @@ final class WorkspaceStore {
                 return CostCalculator.summarize(transcript: data)
             }.value
             guard !Task.isCancelled, let self, let summary else { return }
-            self.sessionCosts[sessionID] = summary
+            self.applyCostSummary(summary, for: sessionID)
             self.costTasks[sessionID] = nil
         }
+    }
+
+    /// Sessions paused by a cost cap (so the cap fires once, not on every subsequent cost update).
+    @ObservationIgnored private var cappedSessionIDs: Set<TerminalSession.ID> = []
+    @ObservationIgnored private var fleetCapTriggered = false
+
+    /// Records a session's cost and enforces the spend caps. Separated from the file read so it can
+    /// be unit-tested without a transcript on disk.
+    func applyCostSummary(_ summary: CostSummary, for sessionID: TerminalSession.ID) {
+        sessionCosts[sessionID] = summary
+        evaluateCostCaps(triggeringSession: sessionID)
+    }
+
+    private func evaluateCostCaps(triggeringSession sessionID: TerminalSession.ID) {
+        let perSessionCap = CostCapSettings.perSessionCapUSD
+        let fleetCap = CostCapSettings.fleetCapUSD
+
+        if perSessionCap > 0,
+           !cappedSessionIDs.contains(sessionID),
+           let cost = sessionCosts[sessionID]?.costUSD, cost >= perSessionCap,
+           let session = workspace.sessions.first(where: { $0.id == sessionID }), session.isActive {
+            pauseForCostCap(session, reason: "Paused at \(Self.formatUSD(cost)) - hit the \(Self.formatUSD(perSessionCap)) session cap.")
+        }
+
+        if fleetCap > 0, !fleetCapTriggered, fleetCostUSD >= fleetCap {
+            fleetCapTriggered = true
+            let total = fleetCostUSD
+            for session in activeSessions where !cappedSessionIDs.contains(session.id) {
+                pauseForCostCap(session, reason: "Fleet paused at \(Self.formatUSD(total)) - hit the \(Self.formatUSD(fleetCap)) cap.")
+            }
+        }
+    }
+
+    /// Interrupts the agent and marks the session paused. Ctrl-C is recoverable, so this halts the
+    /// runaway turn without killing the process; the user resumes by selecting/restarting it.
+    private func pauseForCostCap(_ session: TerminalSession, reason: String) {
+        cappedSessionIDs.insert(session.id)
+        sendInterrupt(to: session)
+        guard let index = workspace.sessions.firstIndex(where: { $0.id == session.id }) else { return }
+        workspace.sessions[index].status = .paused
+        workspace.sessions[index].unreadCount += 1
+        workspace.sessions[index].lastNotification = reason
+        deliverNotification(title: workspace.sessions[index].title, body: reason)
+        schedulePersist()
+    }
+
+    /// Re-arms all cost caps - call after the user raises a cap so paused agents can be watched again.
+    func rearmCostCaps() {
+        cappedSessionIDs.removeAll()
+        fleetCapTriggered = false
+    }
+
+    private static func formatUSD(_ value: Double) -> String {
+        value.formatted(.currency(code: "USD").precision(.fractionLength(2)))
     }
 
     /// Sets a human title derived from the agent's first prompt, but only while the session still has

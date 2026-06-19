@@ -389,6 +389,40 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(backups.count, 1, "the corrupt file must be quarantined exactly once")
     }
 
+    func testPerSessionCostCapPausesAndInterruptsTheSession() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        UserDefaults.standard.set(0.10, forKey: CostCapSettings.perSessionCapKey)
+        defer { UserDefaults.standard.removeObject(forKey: CostCapSettings.perSessionCapKey) }
+
+        store.applyCostSummary(CostSummary(costUSD: 0.25), for: session.id)
+
+        XCTAssertEqual(store.workspace.sessions[0].status, .paused, "crossing the cap must pause the agent")
+        XCTAssertGreaterThan(store.workspace.sessions[0].unreadCount, 0)
+        XCTAssertEqual(store.sessionCosts[session.id]?.costUSD, 0.25)
+    }
+
+    func testCostUnderCapDoesNotPause() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        UserDefaults.standard.set(1.00, forKey: CostCapSettings.perSessionCapKey)
+        defer { UserDefaults.standard.removeObject(forKey: CostCapSettings.perSessionCapKey) }
+
+        store.applyCostSummary(CostSummary(costUSD: 0.25), for: session.id)
+
+        XCTAssertEqual(store.workspace.sessions[0].status, .running)
+    }
+
+    func testCostCapOfZeroIsDisabled() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        UserDefaults.standard.removeObject(forKey: CostCapSettings.perSessionCapKey)
+
+        store.applyCostSummary(CostSummary(costUSD: 999), for: session.id)
+
+        XCTAssertEqual(store.workspace.sessions[0].status, .running, "a 0/unset cap never pauses")
+    }
+
     private func makeStore(
         sessions: [TerminalSession],
         persistenceURL: URL? = nil

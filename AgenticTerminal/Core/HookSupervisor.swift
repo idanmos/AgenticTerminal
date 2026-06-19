@@ -60,6 +60,11 @@ final class HookSupervisor {
         }
     }
 
+    /// Re-arms cost caps after the user changes a cap value, so paused agents are watched again.
+    func rearmCostCaps() {
+        store?.rearmCostCaps()
+    }
+
     func uninstallHooks() {
         do {
             try ClaudeHooksInstaller(listenerURL: listenerURL ?? "").uninstall()

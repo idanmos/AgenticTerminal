@@ -89,6 +89,7 @@ enum RemoteSessionStatus: String, Codable, Hashable, CaseIterable {
     case running = "Running"
     case needsInput = "Needs Input"
     case blocked = "Blocked"
+    case paused = "Paused"
     case failed = "Failed"
     case exited = "Exited"
 
@@ -102,6 +103,8 @@ enum RemoteSessionStatus: String, Codable, Hashable, CaseIterable {
             return "keyboard"
         case .blocked:
             return "pause.circle.fill"
+        case .paused:
+            return "hand.raised.fill"
         case .failed:
             return "exclamationmark.triangle.fill"
         case .exited:
