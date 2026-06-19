@@ -142,6 +142,44 @@ init assignments is the WRONG fix. Consult the `swiftui-whats-new-27` skill befo
   Amp/Goose; Aider degraded TTY-only) + local cost/token HUD with hard auto-pause.
 - **Phase 5 (optional):** Mac-as-its-own-APNs-provider to wake a suspended phone without a 3rd-party cloud.
 
+---
+
+## 6. New Xcode targets to add (and what each unlocks)
+
+| Target | Platform | Unlocks | Priority |
+| --- | --- | --- | --- |
+| **Widget Extension** | iOS | Home/Lock/StandBy widgets (waiting count, fleet cost, top blocked agent) **+ Live Activity / Dynamic Island** (ActivityKit UI lives here) **+ iOS-18 Control Center control** ("Stop all", "Jump to waiting"). The moat target. | High |
+| **App Intents** (in-app or extension) | iOS + macOS | App Shortcuts / Siri / Spotlight ("Stop all agents", "what needs me?", "start Claude in <repo>"); also powers interactive Live-Activity/widget buttons (`LiveActivityIntent`). | High |
+| **Notification Content + Service Extension** | iOS | Rich approve/deny notification UI and the `.authenticationRequired` **Face-ID Approve** action; decorate/mutate incoming payloads. | High (with approval flow) |
+| **CLI tool target `agentterm`** | macOS | Local control-plane CLI + per-CLI **shim binaries** (`claude`/`codex` shims that auto-inject hooks → zero settings.json editing). Bundled in the .app, prepended to session PATH. | Medium |
+| **Login Item / background helper** (`SMAppService`) | macOS | Run the supervisor + menu bar + hooks listener headless at login, so alerts arrive with no window open. | Medium |
+| **Widget Extension** | macOS | Desktop / Notification Center widgets mirroring fleet status. | Medium |
+| **visionOS app** | visionOS | Spatial "mission control" - agents as windows in space; structurally uncopyable by PWAs. | v2/future |
+| Finder Sync ext / Core Spotlight | macOS/iOS | Badge worktree dirs in Finder; index sessions for Spotlight jump. | Nice-to-have |
+
+Skip: tvOS, iMessage, Safari Web Extension (not relevant to this product).
+
+## 7. Future version roadmap
+
+- **v1.0 - Foundation & trust** (shipped this session): security hardening (ECDHE pairing, no plaintext
+  RCE), Claude Code hooks pipeline, local cost meter + hard auto-pause cap, menu-bar/Watch attention
+  surfaces, panic-stop, sidebar search, reliability/perf fixes, App Store compliance. Channels:
+  Mac = Developer ID/notarized, iOS+Watch = App Store.
+- **v1.1 - Triage & review:** cross-session attention Inbox, native diff + merge-readiness panel,
+  notification panel + jump-to-unread, broadcast-input, Ghostty config reuse, inline images, Cmd+E
+  Manager/Focus toggle.
+- **v1.2 - Apple-native supervision** (adds the iOS Widget Extension + App Intents targets): Live
+  Activity / Dynamic Island, lock-screen Face-ID approve/deny, iOS-18 Control Center panic-stop,
+  App Shortcuts / Siri.
+- **v1.3 - Observability:** per-agent span waterfall timeline, loop-stall detector, git-backed
+  decision ledger, per-CLI adapters (Codex → Gemini/OpenCode/Amp/Goose; Aider degraded).
+- **v2.0 - Orchestration & time-travel:** git-native checkpoint/rewind/fork (private refs),
+  supervisor MCP server (agents read each other's panes), kanban task dispatch, verification capture
+  (WKWebView/ScreenCaptureKit), APFS copy-on-write isolation tier, `agentterm` CLI + shims,
+  voice-to-named-session.
+- **v2.x / v3 - Reach:** visionOS spatial supervision, multi-Mac fleet, optional team/cloud relay
+  (APNs to wake a suspended phone - the one thing LAN-only can't do).
+
 ### Decisions needed before Phase 0/2 (see chat)
 1. Pairing-key fix scope: interim authenticated-ECDHE vs full SPAKE2 PAKE.
 2. Live Activity reliability posture: local-while-alive only, or build Mac-as-own-APNs.
