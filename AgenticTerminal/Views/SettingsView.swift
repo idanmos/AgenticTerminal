@@ -91,60 +91,41 @@ struct SettingsView: View {
             .onChange(of: perSessionCapUSD) { _, _ in HookSupervisor.shared.rearmCostCaps() }
             .onChange(of: fleetCapUSD) { _, _ in HookSupervisor.shared.rearmCostCaps() }
 
-            Section("Claude Code Hooks") {
-                HStack {
-                    Label(hooks.isInstalled ? "Installed" : "Not installed",
-                          systemImage: hooks.isInstalled ? "checkmark.seal.fill" : "seal")
-                        .foregroundStyle(hooks.isInstalled ? .green : .secondary)
-                    Spacer()
-                    if hooks.isInstalled {
-                        Button("Remove") { hooks.uninstallHooks() }
-                            .buttonStyle(.borderless)
-                    } else {
-                        Button("Install") { hooks.installHooks() }
-                            .buttonStyle(.borderless)
-                            .disabled(hooks.listenerURL == nil)
-                    }
-                }
-
-                if let error = hooks.lastError {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-
-                Text("Installs an HTTP hook in your Claude Code settings.json so blocked/waiting/done events come from Claude Code's own lifecycle hooks instead of scraping terminal output. The listener is loopback-only (127.0.0.1) and token-protected; your settings.json is backed up before any change.")
+            Section("Agent Hooks") {
+                Text("Get ground-truth blocked / waiting / done events from each agent's own lifecycle hooks instead of scraping terminal output. Each bridge forwards to a loopback-only (127.0.0.1), token-protected listener and fails open when the app isn't running, so it never blocks your agent; the config file is backed up before any change.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
 
-            Section("Codex Hooks") {
-                HStack {
-                    Label(hooks.isCodexInstalled ? "Installed" : "Not installed",
-                          systemImage: hooks.isCodexInstalled ? "checkmark.seal.fill" : "seal")
-                        .foregroundStyle(hooks.isCodexInstalled ? .green : .secondary)
-                    Spacer()
-                    if hooks.isCodexInstalled {
-                        Button("Remove") { hooks.uninstallCodexHooks() }
-                            .buttonStyle(.borderless)
-                    } else {
-                        Button("Install") { hooks.installCodexHooks() }
-                            .buttonStyle(.borderless)
-                            .disabled(hooks.listenerURL == nil)
+                ForEach(HookSupervisor.installableProfiles) { profile in
+                    let installed = hooks.isInstalled(profile)
+                    HStack {
+                        Label(profile.rawValue, systemImage: profile.systemImage)
+                        Spacer()
+                        Text(installed ? "Installed" : "Not installed")
+                            .font(.caption)
+                            .foregroundStyle(installed ? .green : .secondary)
+                        if installed {
+                            Button("Remove") { hooks.uninstallHooks(for: profile) }
+                                .buttonStyle(.borderless)
+                        } else {
+                            Button("Install") { hooks.installHooks(for: profile) }
+                                .buttonStyle(.borderless)
+                                .disabled(hooks.listenerURL == nil)
+                        }
                     }
-                }
 
-                if let error = hooks.codexLastError {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
+                    if let error = hooks.installError(for: profile) {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
 
-                Text("Registers a small bridge in Codex's ~/.codex/hooks.json so approval prompts, turn completions, and tool activity come from Codex's own lifecycle hooks. The bridge forwards events to the same loopback listener and fails open when the app isn't running, so it never blocks Codex; your hooks.json is backed up before any change.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text(hookDescription(for: profile))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Section("Trusted Devices") {
@@ -175,6 +156,21 @@ struct SettingsView: View {
     private func forget(_ id: String) {
         trustStore.forget(id)
         trustedDevices = trustStore.trustedDevices
+    }
+
+    private func hookDescription(for profile: SessionProfile) -> String {
+        switch profile {
+        case .claudeCode:
+            return "HTTP hook in ~/.claude/settings.json."
+        case .codex:
+            return "Bridge in ~/.codex/hooks.json. Includes Codex's explicit approval prompts."
+        case .gemini:
+            return "Bridge in ~/.gemini/settings.json. Hooks run inline, so the bridge returns instantly."
+        case .goose:
+            return "Bridge plugin in ~/.agents/plugins/. Turn + tool activity (goose has no approval event). Restart goose after installing."
+        default:
+            return ""
+        }
     }
 }
 

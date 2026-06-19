@@ -28,17 +28,16 @@ struct ClaudeHooksInstaller {
     }
 
     func install() throws {
-        let existing = try loadSettings()
-        try backupIfPresent()
-        let merged = Self.merging(into: existing, url: listenerURL)
-        try write(merged)
+        let existing = try HookConfigFile.load(settingsURL)
+        try HookConfigFile.backup(settingsURL)
+        try HookConfigFile.write(Self.merging(into: existing, url: listenerURL), to: settingsURL)
     }
 
     func uninstall() throws {
         guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
-        let existing = try loadSettings()
-        try backupIfPresent()
-        try write(Self.removingManagedHooks(from: existing))
+        let existing = try HookConfigFile.load(settingsURL)
+        try HookConfigFile.backup(settingsURL)
+        try HookConfigFile.write(Self.removingManagedHooks(from: existing), to: settingsURL)
     }
 
     // MARK: - Pure transforms (testable, no I/O)
@@ -94,34 +93,4 @@ struct ClaudeHooksInstaller {
         return result
     }
 
-    // MARK: - I/O
-
-    private func loadSettings() throws -> [String: Any] {
-        guard FileManager.default.fileExists(atPath: settingsURL.path) else { return [:] }
-        let data = try Data(contentsOf: settingsURL)
-        // A settings.json that parses to a non-object (e.g. a top-level array) throws rather than
-        // collapsing to `[:]`, which would make `install()` overwrite the user's whole file.
-        return try CodexHooksInstaller.parseSettings(data, source: settingsURL)
-    }
-
-    private func backupIfPresent() throws {
-        guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
-        // Unique (ms + random) so same-second install/uninstall can't clobber the pristine backup.
-        let unique = "\(Int(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8))"
-        let backup = settingsURL.deletingPathExtension()
-            .appendingPathExtension("agentic-backup-\(unique).json")
-        try FileManager.default.copyItem(at: settingsURL, to: backup)
-    }
-
-    private func write(_ settings: [String: Any]) throws {
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        let data = try JSONSerialization.data(
-            withJSONObject: settings,
-            options: [.prettyPrinted, .sortedKeys]
-        )
-        try data.write(to: settingsURL, options: .atomic)
-    }
 }

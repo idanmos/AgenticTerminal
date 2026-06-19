@@ -85,31 +85,15 @@ enum AgenticHookBridge {
     }
 }
 
-/// Surfaced (via `lastError`) when a CLI's hook config file exists but isn't a JSON object, so the
-/// installer refuses to touch it rather than silently overwriting the user's file.
-enum HookInstallerError: LocalizedError {
-    case unexpectedFormat(URL)
-
-    var errorDescription: String? {
-        switch self {
-        case .unexpectedFormat(let url):
-            return "\(url.lastPathComponent) isn't a JSON object, so it can't be safely edited. Please check \(url.path)."
-        }
-    }
-}
-
 /// Installs (and removes) Agentic Terminal's bridge entries in Codex's `~/.codex/hooks.json`, so
-/// Codex POSTs lifecycle events through our bridge script to the loopback listener. Mirrors
-/// `ClaudeHooksInstaller`'s contract: non-destructive merge, timestamped backup, and our own entries
-/// are identified by the bridge-script marker in their `command` so a re-install replaces rather
-/// than duplicates them.
+/// Codex routes lifecycle events through our bridge script to the loopback listener. The config shape
+/// and safety contract are shared with Gemini via `CommandHookMerge` + `HookConfigFile`; only the
+/// file path, event set, and timeout units differ.
 struct CodexHooksInstaller {
     /// Events we subscribe to. `PermissionRequest` is Codex's explicit approval gate.
     static let managedEvents = ["SessionStart", "Stop", "PermissionRequest", "UserPromptSubmit", "PostToolUse"]
-    /// Substring present in our hook command, used to find/replace only our own entries. Includes the
-    /// parent directory so it can't over-match an unrelated user hook that merely runs a similarly
-    /// named script.
-    static let commandMarker = "AgenticTerminal/agentic-bridge.sh"
+    static let commandMarker = CommandHookMerge.marker
+    /// Codex's hook `timeout` is in seconds.
     static let timeoutSeconds = 600
 
     let settingsURL: URL
@@ -127,106 +111,28 @@ struct CodexHooksInstaller {
     }
 
     func install() throws {
-        let existing = try loadSettings()
-        try backupIfPresent()
-        try write(Self.merging(into: existing, command: command))
+        let existing = try HookConfigFile.load(settingsURL)
+        try HookConfigFile.backup(settingsURL)
+        try HookConfigFile.write(Self.merging(into: existing, command: command), to: settingsURL)
     }
 
     func uninstall() throws {
         guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
-        let existing = try loadSettings()
-        try backupIfPresent()
-        try write(Self.removingManagedHooks(from: existing))
+        let existing = try HookConfigFile.load(settingsURL)
+        try HookConfigFile.backup(settingsURL)
+        try HookConfigFile.write(Self.removingManagedHooks(from: existing), to: settingsURL)
     }
 
     // MARK: - Pure transforms (testable, no I/O)
 
     static func merging(into settings: [String: Any], command: String) -> [String: Any] {
-        var result = settings
-        var hooks = (result["hooks"] as? [String: Any]) ?? [:]
-
-        let ourEntry: [String: Any] = [
-            "matcher": "*",
-            "hooks": [["type": "command", "command": command, "timeout": timeoutSeconds]]
-        ]
-
-        for event in managedEvents {
-            var groups = (hooks[event] as? [[String: Any]]) ?? []
-            groups.removeAll { isOurs($0) }
-            groups.append(ourEntry)
-            hooks[event] = groups
-        }
-
-        result["hooks"] = hooks
-        return result
+        CommandHookMerge.merging(
+            into: settings, events: managedEvents,
+            entry: CommandHookMerge.entry(command: command, timeout: timeoutSeconds, name: nil)
+        )
     }
 
     static func removingManagedHooks(from settings: [String: Any]) -> [String: Any] {
-        var result = settings
-        guard var hooks = result["hooks"] as? [String: Any] else { return result }
-
-        for event in managedEvents {
-            guard var groups = hooks[event] as? [[String: Any]] else { continue }
-            groups.removeAll { isOurs($0) }
-            if groups.isEmpty {
-                hooks.removeValue(forKey: event)
-            } else {
-                hooks[event] = groups
-            }
-        }
-
-        if hooks.isEmpty {
-            result.removeValue(forKey: "hooks")
-        } else {
-            result["hooks"] = hooks
-        }
-        return result
-    }
-
-    private static func isOurs(_ group: [String: Any]) -> Bool {
-        guard let inner = group["hooks"] as? [[String: Any]] else { return false }
-        return inner.contains { ($0["command"] as? String)?.contains(commandMarker) == true }
-    }
-
-    // MARK: - I/O
-
-    private func loadSettings() throws -> [String: Any] {
-        guard FileManager.default.fileExists(atPath: settingsURL.path) else { return [:] }
-        let data = try Data(contentsOf: settingsURL)
-        return try Self.parseSettings(data, source: settingsURL)
-    }
-
-    /// Parses hooks-config bytes into a dictionary. Empty/absent -> empty dict; but a file that
-    /// parses to a non-object (e.g. a top-level array) throws rather than collapsing to `[:]`, which
-    /// would make `install()` silently overwrite the user's whole file. (Pure - testable seam.)
-    static func parseSettings(_ data: Data, source: URL) throws -> [String: Any] {
-        guard !data.isEmpty else { return [:] }
-        let object = try JSONSerialization.jsonObject(with: data)
-        guard let dict = object as? [String: Any] else {
-            throw HookInstallerError.unexpectedFormat(source)
-        }
-        return dict
-    }
-
-    private func backupIfPresent() throws {
-        guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
-        // Millisecond stamp + a random suffix so two operations in the same second can't overwrite
-        // each other's backup (which could otherwise clobber the pristine original with a modified one).
-        let unique = "\(Int(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8))"
-        let backup = settingsURL.deletingPathExtension()
-            .appendingPathExtension("agentic-backup-\(unique).json")
-        try FileManager.default.copyItem(at: settingsURL, to: backup)
-    }
-
-    private func write(_ settings: [String: Any]) throws {
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        let data = try JSONSerialization.data(
-            withJSONObject: settings,
-            options: [.prettyPrinted, .sortedKeys]
-        )
-        try data.write(to: settingsURL, options: .atomic)
+        CommandHookMerge.removing(from: settings, events: managedEvents)
     }
 }

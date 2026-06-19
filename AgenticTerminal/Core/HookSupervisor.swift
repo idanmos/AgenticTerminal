@@ -15,12 +15,12 @@ final class HookSupervisor {
     static let shared = HookSupervisor()
 
     private(set) var listenerURL: String?
-    private(set) var isInstalled = false
-    private(set) var isCodexInstalled = false
-    /// Claude install/uninstall errors (shown under the Claude section).
-    private(set) var lastError: String?
-    /// Codex install/uninstall errors, kept separate so a Codex failure doesn't surface under Claude.
-    private(set) var codexLastError: String?
+    /// Which CLIs currently have our hooks installed, and any per-CLI install/uninstall error.
+    private(set) var installedProfiles: Set<SessionProfile> = []
+    private(set) var installErrors: [SessionProfile: String] = [:]
+
+    /// CLIs that expose a hook surface we can install into, in display order.
+    static let installableProfiles: [SessionProfile] = [.claudeCode, .codex, .gemini, .goose]
 
     @ObservationIgnored private weak var store: WorkspaceStore?
     @ObservationIgnored private var listener: HookEventListener?
@@ -66,61 +66,64 @@ final class HookSupervisor {
         AgenticHookBridge.writeListenerURL(nil)
     }
 
-    /// Opt-in: merges our HTTP hook into the user's Claude Code settings.json (with a backup).
-    func installHooks() {
-        guard let listenerURL else {
-            lastError = "The hook listener isn't ready yet. Try again in a moment."
-            return
-        }
-        do {
-            try ClaudeHooksInstaller(listenerURL: listenerURL).install()
-            isInstalled = true
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
-        }
-    }
+    func isInstalled(_ profile: SessionProfile) -> Bool { installedProfiles.contains(profile) }
+    func installError(for profile: SessionProfile) -> String? { installErrors[profile] }
 
     /// Re-arms cost caps after the user changes a cap value, so paused agents are watched again.
     func rearmCostCaps() {
         store?.rearmCostCaps()
     }
 
-    func uninstallHooks() {
-        do {
-            try ClaudeHooksInstaller(listenerURL: listenerURL ?? "").uninstall()
-            isInstalled = false
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
-        }
-    }
-
-    /// Opt-in: writes the bridge script and registers it in Codex's `~/.codex/hooks.json` so Codex
-    /// routes lifecycle events (incl. its explicit `PermissionRequest` approval gate) to us.
-    func installCodexHooks() {
+    /// Opt-in: register our hooks for `profile` (settings.json merge or, for goose, our own plugin).
+    func installHooks(for profile: SessionProfile) {
         guard listenerURL != nil else {
-            codexLastError = "The hook listener isn't ready yet. Try again in a moment."
+            installErrors[profile] = "The hook listener isn't ready yet. Try again in a moment."
             return
         }
         do {
-            try AgenticHookBridge.installScript()
-            let command = AgenticHookBridge.hookCommand(for: CodexHookAdapter().wireID)
-            try CodexHooksInstaller(command: command).install()
-            isCodexInstalled = true
-            codexLastError = nil
+            try performInstall(for: profile)
+            installedProfiles.insert(profile)
+            installErrors[profile] = nil
         } catch {
-            codexLastError = error.localizedDescription
+            installErrors[profile] = error.localizedDescription
         }
     }
 
-    func uninstallCodexHooks() {
+    func uninstallHooks(for profile: SessionProfile) {
         do {
-            try CodexHooksInstaller(command: "").uninstall()
-            isCodexInstalled = false
-            codexLastError = nil
+            try performUninstall(for: profile)
+            installedProfiles.remove(profile)
+            installErrors[profile] = nil
         } catch {
-            codexLastError = error.localizedDescription
+            installErrors[profile] = error.localizedDescription
+        }
+    }
+
+    private func performInstall(for profile: SessionProfile) throws {
+        switch profile {
+        case .claudeCode:
+            try ClaudeHooksInstaller(listenerURL: listenerURL ?? "").install()
+        case .codex:
+            try AgenticHookBridge.installScript()
+            try CodexHooksInstaller(command: AgenticHookBridge.hookCommand(for: "codex")).install()
+        case .gemini:
+            try AgenticHookBridge.installScript()
+            try GeminiHooksInstaller(command: AgenticHookBridge.hookCommand(for: "gemini")).install()
+        case .goose:
+            // goose runs its own bridge script copy from its (no-space) plugin dir.
+            try GooseHooksInstaller().install()
+        default:
+            return
+        }
+    }
+
+    private func performUninstall(for profile: SessionProfile) throws {
+        switch profile {
+        case .claudeCode: try ClaudeHooksInstaller(listenerURL: listenerURL ?? "").uninstall()
+        case .codex:      try CodexHooksInstaller(command: "").uninstall()
+        case .gemini:     try GeminiHooksInstaller(command: "").uninstall()
+        case .goose:      try GooseHooksInstaller().uninstall()
+        default:          return
         }
     }
 
@@ -163,8 +166,20 @@ final class HookSupervisor {
     }
 
     private func refreshInstalledState() {
-        isInstalled = fileContains(ClaudeHooksInstaller.defaultSettingsURL, marker: ClaudeHooksInstaller.urlMarker)
-        isCodexInstalled = fileContains(CodexHooksInstaller.defaultSettingsURL, marker: CodexHooksInstaller.commandMarker)
+        var installed: Set<SessionProfile> = []
+        if fileContains(ClaudeHooksInstaller.defaultSettingsURL, marker: ClaudeHooksInstaller.urlMarker) {
+            installed.insert(.claudeCode)
+        }
+        if fileContains(CodexHooksInstaller.defaultSettingsURL, marker: CodexHooksInstaller.commandMarker) {
+            installed.insert(.codex)
+        }
+        if fileContains(GeminiHooksInstaller.defaultSettingsURL, marker: GeminiHooksInstaller.commandMarker) {
+            installed.insert(.gemini)
+        }
+        if fileContains(GooseHooksInstaller.hooksFileURL, marker: GooseHooksInstaller.commandMarker) {
+            installed.insert(.goose)
+        }
+        installedProfiles = installed
     }
 
     private func fileContains(_ url: URL, marker: String) -> Bool {

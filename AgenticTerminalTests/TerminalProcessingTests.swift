@@ -298,13 +298,80 @@ final class TerminalProcessingTests: XCTestCase {
     func testParseSettingsThrowsOnNonObjectJSONInsteadOfDiscardingFile() throws {
         let url = CodexHooksInstaller.defaultSettingsURL
         // Empty -> empty dict (a fresh install is fine).
-        XCTAssertEqual(try CodexHooksInstaller.parseSettings(Data(), source: url).count, 0)
+        XCTAssertEqual(try HookConfigFile.parse(Data(), source: url).count, 0)
         // A valid object round-trips.
-        let dict = try CodexHooksInstaller.parseSettings(Data("{\"hooks\":{}}".utf8), source: url)
+        let dict = try HookConfigFile.parse(Data("{\"hooks\":{}}".utf8), source: url)
         XCTAssertNotNil(dict["hooks"])
         // A top-level array parses as JSON but is NOT a config object: must throw, so install()
         // refuses to overwrite (and destroy) the user's file rather than collapsing it to [:].
-        XCTAssertThrowsError(try CodexHooksInstaller.parseSettings(Data("[1,2,3]".utf8), source: url))
+        XCTAssertThrowsError(try HookConfigFile.parse(Data("[1,2,3]".utf8), source: url))
+    }
+
+    // MARK: - Gemini hook adapter interpretation
+
+    func testGeminiAdapterMapsAgentLifecycleAndPermission() {
+        let adapter = GeminiHookAdapter()
+        XCTAssertEqual(adapter.interpret(event("AfterAgent")), .turnFinished)
+        XCTAssertEqual(adapter.interpret(event("SessionStart")), .started)
+        let perm = event("Notification", notificationType: "ToolPermission", message: "Allow write_file?")
+        XCTAssertEqual(adapter.interpret(perm), .needsPermission("Allow write_file?"))
+        XCTAssertEqual(adapter.interpret(event("BeforeTool", tool: "run_shell_command")), .toolStarted("run_shell_command"))
+        XCTAssertEqual(adapter.interpret(event("AfterTool", tool: "run_shell_command")), .toolFinished("run_shell_command"))
+    }
+
+    func testGeminiAdapterCapturesPromptFromBeforeAgent() {
+        let adapter = GeminiHookAdapter()
+        let e = HookEvent(hookEventName: "BeforeAgent", prompt: "Refactor the parser")
+        XCTAssertEqual(adapter.interpret(e), .promptSubmitted("Refactor the parser"))
+    }
+
+    // MARK: - goose hook adapter (field aliasing + interpretation)
+
+    func testGooseAdapterDecodesNativeFieldNames() {
+        let adapter = GooseHookAdapter()
+        let body = Data(#"{"event":"PreToolUse","session_id":"abc-123","working_dir":"/Users/you/project","tool_name":"developer__shell"}"#.utf8)
+        let decoded = adapter.decode(body)
+        XCTAssertEqual(decoded?.hookEventName, "PreToolUse")   // from "event"
+        XCTAssertEqual(decoded?.cwd, "/Users/you/project")     // from "working_dir"
+        XCTAssertEqual(decoded?.sessionID, "abc-123")
+        XCTAssertEqual(decoded?.toolName, "developer__shell")
+    }
+
+    func testGooseAdapterInterpretsTurnAndSpans() {
+        let adapter = GooseHookAdapter()
+        XCTAssertEqual(adapter.interpret(event("Stop")), .turnFinished)
+        XCTAssertEqual(adapter.interpret(event("PreToolUse", tool: "developer__shell")), .toolStarted("developer__shell"))
+        XCTAssertEqual(adapter.interpret(event("PostToolUse", tool: "developer__shell")), .toolFinished("developer__shell"))
+        XCTAssertEqual(adapter.interpret(event("PostToolUseFailure", tool: "developer__shell")), .toolFinished("developer__shell"))
+        // goose has no permission event; sub-tool granular events are ignored.
+        XCTAssertEqual(adapter.interpret(event("BeforeShellExecution")), .ignored)
+    }
+
+    // MARK: - Gemini settings.json installer (name + ms timeout) and goose plugin config
+
+    func testGeminiInstallerMergeCarriesNameAndMillisecondTimeout() {
+        let command = "'/Users/x/Library/Application Support/AgenticTerminal/agentic-bridge.sh' gemini"
+        let merged = GeminiHooksInstaller.merging(into: [:], command: command)
+        let groups = (merged["hooks"] as? [String: Any])?["AfterAgent"] as? [[String: Any]]
+        let hook = (groups?.first?["hooks"] as? [[String: Any]])?.first
+        XCTAssertEqual(hook?["name"] as? String, GeminiHooksInstaller.entryName)
+        XCTAssertEqual(hook?["timeout"] as? Int, GeminiHooksInstaller.timeoutMilliseconds)
+        XCTAssertEqual(hook?["command"] as? String, command)
+    }
+
+    func testGooseConfigUsesTopLevelEventMap() {
+        let config = GooseHooksInstaller.config(command: "/x/agentic-terminal/scripts/agentic-bridge.sh goose")
+        // goose's shape is event -> [groups] at the TOP level (no "hooks" wrapper key).
+        XCTAssertNil(config["hooks"])
+        let stop = config["Stop"] as? [[String: Any]]
+        let inner = (stop?.first?["hooks"] as? [[String: Any]])?.first
+        XCTAssertEqual(inner?["type"] as? String, "command")
+        XCTAssertEqual((inner?["command"] as? String)?.contains("goose"), true)
+    }
+
+    func testRegistryRoutesGeminiAndGoose() {
+        XCTAssertEqual(CLIHookAdapterRegistry.adapter(for: "gemini").profile, .gemini)
+        XCTAssertEqual(CLIHookAdapterRegistry.adapter(for: "goose").profile, .goose)
     }
 
     // MARK: - HTTP request parsing
