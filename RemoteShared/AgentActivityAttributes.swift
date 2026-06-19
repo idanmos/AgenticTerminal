@@ -9,8 +9,8 @@ import Foundation
 /// Lives in RemoteShared so the iOS app and the (forthcoming) widget extension share one type. Guarded
 /// by `canImport(ActivityKit)` so it simply doesn't exist on macOS/watchOS targets that also compile
 /// RemoteShared.
-struct AgentActivityAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
+struct AgentActivityAttributes: ActivityAttributes, Sendable {
+    public struct ContentState: Codable, Hashable, Sendable {
         /// "Running", "Needs permission", "Blocked", "Paused", "Finished".
         public var statusLabel: String
         /// The latest prompt / tool / notification line.

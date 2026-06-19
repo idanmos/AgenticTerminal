@@ -329,6 +329,7 @@ extension RemoteControlClient: MCSessionDelegate {
                     switch event {
                     case .snapshot(let snapshot):
                         workspace = snapshot
+                        LiveActivityController.shared.sync(with: snapshot)
                     case .error(let message):
                         lastMessage = message
                     case .accepted(let message):
