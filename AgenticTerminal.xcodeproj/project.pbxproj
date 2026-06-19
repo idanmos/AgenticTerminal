@@ -23,6 +23,9 @@
 		7B4000160000000000000001 /* RemoteControlClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000150000000000000001 /* RemoteControlClient.swift */; };
 		7B4000180000000000000001 /* RemoteRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000170000000000000001 /* RemoteRootView.swift */; };
 		7B40001A0000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B4000190000000000000001 /* Assets.xcassets */; };
+		7B4000F10000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7B4000F00000000000000001 /* PrivacyInfo.xcprivacy */; };
+		7B5000F10000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7B5000F00000000000000001 /* PrivacyInfo.xcprivacy */; };
+		7C0000F10000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7C0000F00000000000000001 /* PrivacyInfo.xcprivacy */; };
 		7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B4000240000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B4000260000000000000001 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000250000000000000001 /* WatchBridge.swift */; };
@@ -128,6 +131,9 @@
 		7B4000170000000000000001 /* RemoteRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteRootView.swift; sourceTree = "<group>"; };
 		7B4000190000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7B40001B0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7B4000F00000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7B5000F00000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7C0000F00000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7B4000220000000000000001 /* RemoteWorkspaceStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteWorkspaceStats.swift; sourceTree = "<group>"; };
 		7B4000250000000000000001 /* WatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
 		7B4000270000000000000001 /* RemoteTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTerminalView.swift; sourceTree = "<group>"; };
@@ -283,6 +289,7 @@
 				7B4000290000000000000001 /* RemoteTerminalScreen.swift */,
 				7B4000250000000000000001 /* WatchBridge.swift */,
 				7B40001B0000000000000001 /* Info.plist */,
+				7B4000F00000000000000001 /* PrivacyInfo.xcprivacy */,
 				7B4000190000000000000001 /* Assets.xcassets */,
 			);
 			path = AgenticTerminalRemote;
@@ -312,6 +319,7 @@
 				7B5000A30000000000000001 /* WatchInputComposer.swift */,
 				7C0000150000000000000001 /* WatchWidgetSummary.swift */,
 				7C00001D0000000000000001 /* AgenticTerminalWatch.entitlements */,
+				7B5000F00000000000000001 /* PrivacyInfo.xcprivacy */,
 				7B5000900000000000000001 /* Assets.xcassets */,
 			);
 			path = AgenticTerminalWatch;
@@ -323,6 +331,7 @@
 				7C0000130000000000000001 /* AgenticTerminalWatchWidget.swift */,
 				7C00001B0000000000000001 /* Info.plist */,
 				7C00001C0000000000000001 /* AgenticTerminalWatchWidget.entitlements */,
+				7C0000F00000000000000001 /* PrivacyInfo.xcprivacy */,
 			);
 			path = AgenticTerminalWatchWidget;
 			sourceTree = "<group>";
@@ -519,6 +528,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7C0000F10000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -541,6 +551,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B40001A0000000000000001 /* Assets.xcassets in Resources */,
+				7B4000F10000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -549,6 +560,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B5000910000000000000001 /* Assets.xcassets in Resources */,
+				7B5000F10000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -713,7 +725,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -771,7 +783,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -797,7 +809,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -823,7 +835,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminal;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -845,7 +857,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminalTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -868,7 +880,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminalTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -890,7 +902,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminalUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -911,7 +923,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.AgenticTerminalUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -931,7 +943,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AgenticTerminalRemote/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -957,7 +969,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AgenticTerminalRemote/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -998,7 +1010,7 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Debug;
 		};
@@ -1027,7 +1039,7 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Release;
 		};
@@ -1054,7 +1066,7 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Debug;
 		};
@@ -1081,7 +1093,7 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Release;
 		};
