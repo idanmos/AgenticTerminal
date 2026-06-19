@@ -7,5 +7,6 @@ import WidgetKit
 struct AgenticTerminalWidgetBundle: WidgetBundle {
     var body: some Widget {
         AgentLiveActivityWidget()
+        StopAllAgentsControl()
     }
 }
