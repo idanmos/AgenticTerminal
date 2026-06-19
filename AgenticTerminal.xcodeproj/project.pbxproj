@@ -38,6 +38,7 @@
 		7B5000180000000000000001 /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000170000000000000001 /* WatchRootView.swift */; };
 		7B5000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
 		7B5000260000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
+		7B4000E10000000000000001 /* AgentActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000E00000000000000001 /* AgentActivityAttributes.swift */; };
 		7B5000270000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 		7B5000280000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
 		7B5000820000000000000001 /* WatchSessionList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000810000000000000001 /* WatchSessionList.swift */; };
@@ -143,6 +144,7 @@
 		7B5000150000000000000001 /* WatchConnectivityClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityClient.swift; sourceTree = "<group>"; };
 		7B5000170000000000000001 /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
 		7B5000250000000000000001 /* RemoteCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCrypto.swift; sourceTree = "<group>"; };
+		7B4000E00000000000000001 /* AgentActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivityAttributes.swift; sourceTree = "<group>"; };
 		7B5000810000000000000001 /* WatchSessionList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionList.swift; sourceTree = "<group>"; };
 		7B5000830000000000000001 /* WatchSessionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionRow.swift; sourceTree = "<group>"; };
 		7B5000850000000000000001 /* WatchSessionDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionDetail.swift; sourceTree = "<group>"; };
@@ -302,6 +304,7 @@
 				7B4000220000000000000001 /* RemoteWorkspaceStats.swift */,
 				7B5000250000000000000001 /* RemoteCrypto.swift */,
 				7B6000100000000000000001 /* PairingTrustStore.swift */,
+				7B4000E00000000000000001 /* AgentActivityAttributes.swift */,
 			);
 			path = RemoteShared;
 			sourceTree = "<group>";
@@ -615,6 +618,7 @@
 				7B5000270000000000000001 /* RemoteCrypto.swift in Sources */,
 				7B4000280000000000000001 /* RemoteTerminalView.swift in Sources */,
 				7B40002A0000000000000001 /* RemoteTerminalScreen.swift in Sources */,
+				7B4000E10000000000000001 /* AgentActivityAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
