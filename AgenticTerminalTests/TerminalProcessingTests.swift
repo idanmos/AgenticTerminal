@@ -150,8 +150,10 @@ final class TerminalProcessingTests: XCTestCase {
     }
 
     func testHookInterpreterIgnoresGranularEvents() {
-        XCTAssertEqual(HookEventInterpreter.interpret(event("PreToolUse", tool: "Bash")), .ignored)
-        XCTAssertEqual(HookEventInterpreter.interpret(event("PostToolUse")), .ignored)
+        // PreToolUse/PostToolUse are now promoted to timeline spans (see the promotion test); only
+        // these remain non-surfaced.
+        XCTAssertEqual(HookEventInterpreter.interpret(event("SubagentStop")), .ignored)
+        XCTAssertEqual(HookEventInterpreter.interpret(event("PreCompact")), .ignored)
         XCTAssertEqual(HookEventInterpreter.interpret(event("SomeFutureEvent")), .ignored)
     }
 
@@ -223,5 +225,49 @@ final class TerminalProcessingTests: XCTestCase {
 
     func testHTTPParserReturnsNilWithoutHeaderTerminator() {
         XCTAssertNil(HTTPRequestParser.parse(Data("POST / HTTP/1.1\r\n".utf8)))
+    }
+
+    // MARK: - Promoted hook events (tool spans + prompt)
+
+    func testHookInterpreterPromotesToolEvents() {
+        XCTAssertEqual(HookEventInterpreter.interpret(event("PreToolUse", tool: "Bash")), .toolStarted("Bash"))
+        XCTAssertEqual(HookEventInterpreter.interpret(event("PostToolUse", tool: "Edit")), .toolFinished("Edit"))
+    }
+
+    func testHookInterpreterCapturesPromptForTitle() {
+        let e = HookEvent(hookEventName: "UserPromptSubmit", prompt: "Fix the auth refresh bug")
+        XCTAssertEqual(HookEventInterpreter.interpret(e), .promptSubmitted("Fix the auth refresh bug"))
+    }
+
+    // MARK: - Local cost calculation
+
+    func testCostPricingMatchesModelFamilies() {
+        XCTAssertEqual(CostCalculator.pricing(for: "claude-opus-4-8").outputPerMTok, 25)
+        XCTAssertEqual(CostCalculator.pricing(for: "claude-sonnet-4-6").outputPerMTok, 15)
+        XCTAssertEqual(CostCalculator.pricing(for: "claude-haiku-4-5").outputPerMTok, 4)
+        // Unknown model -> default (Sonnet-tier), so the meter still moves.
+        XCTAssertEqual(CostCalculator.pricing(for: "some-future-model").outputPerMTok,
+                       CostCalculator.defaultPricing.outputPerMTok)
+    }
+
+    func testCostMathForOpusUsage() {
+        let usage = TokenUsage(input: 1000, output: 2000, cacheCreation: 0, cacheRead: 500_000)
+        // 1000/1e6*5 + 2000/1e6*25 + 0 + 500000/1e6*0.5 = 0.005 + 0.05 + 0.25
+        XCTAssertEqual(CostCalculator.cost(usage, model: "claude-opus-4-8"), 0.305, accuracy: 1e-9)
+    }
+
+    func testCostSummarizeDedupesByMessageIdAndSkipsNonUsageLines() {
+        let jsonl = """
+        {"type":"assistant","message":{"id":"m1","model":"claude-opus-4-8","usage":{"input_tokens":1000,"output_tokens":2000,"cache_read_input_tokens":500000}}}
+        {"type":"assistant","message":{"id":"m1","model":"claude-opus-4-8","usage":{"input_tokens":1000,"output_tokens":2000}}}
+        {"type":"user","message":{"role":"user"}}
+        not even json
+        """
+        let summary = CostCalculator.summarize(transcript: Data(jsonl.utf8))
+        XCTAssertEqual(summary.messageCount, 1, "the duplicate message id must be counted once")
+        XCTAssertEqual(summary.usage.input, 1000)
+        XCTAssertEqual(summary.usage.output, 2000)
+        XCTAssertEqual(summary.usage.cacheRead, 500_000)
+        XCTAssertEqual(summary.costUSD, 0.305, accuracy: 1e-9)
     }
 }

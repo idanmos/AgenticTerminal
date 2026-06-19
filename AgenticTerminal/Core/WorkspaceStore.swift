@@ -10,6 +10,8 @@ final class WorkspaceStore {
     var layout: WorkspaceLayout = .focus
     var lastErrorMessage: String?
     var sessionMetadata: [TerminalSession.ID: WorkspaceMetadata] = [:]
+    /// Per-session local cost/token totals, computed from each agent's transcript JSONL.
+    var sessionCosts: [TerminalSession.ID: CostSummary] = [:]
 
     /// Closed sessions kept for undo (oldest first, most-recent last), capped at `maxRecentlyClosed`.
     private(set) var recentlyClosed: [TerminalSession] = []
@@ -262,6 +264,8 @@ final class WorkspaceStore {
             layout = .focus
         }
         sessionMetadata.removeValue(forKey: sessionID)
+        sessionCosts.removeValue(forKey: sessionID)
+        costTasks.removeValue(forKey: sessionID)?.cancel()
 
         // Kill the child process and write the workspace to disk off the critical path:
         // signalling the PTY and the atomic file write must never block the UI.
@@ -418,7 +422,8 @@ final class WorkspaceStore {
             handleRuntimeEvent(.blocked(message), for: sessionID)
         case .waitingForInput(let message):
             handleRuntimeEvent(.attention(message), for: sessionID)
-        case .turnFinished, .started, .ended, .ignored:
+        case .turnFinished, .started, .ended, .toolStarted, .toolFinished, .promptSubmitted, .ignored:
+            // These don't change pane status; HookSupervisor consumes them for titles/cost/timeline.
             break
         }
     }
@@ -470,6 +475,47 @@ final class WorkspaceStore {
             self.sessionMetadata[id] = metadata
             self.metadataTasks[id] = nil
         }
+    }
+
+    /// Total local spend across all sessions with a known cost.
+    var fleetCostUSD: Double { sessionCosts.values.reduce(0) { $0 + $1.costUSD } }
+
+    @ObservationIgnored private var costTasks: [TerminalSession.ID: Task<Void, Never>] = [:]
+
+    /// Recomputes a session's cost from its transcript JSONL off the main actor (cancel-and-replace
+    /// per session so frequent hook events don't pile up file reads). Called by HookSupervisor.
+    func refreshCost(for sessionID: TerminalSession.ID, transcriptPath: String) {
+        let url = URL(fileURLWithPath: transcriptPath)
+        costTasks[sessionID]?.cancel()
+        costTasks[sessionID] = Task { [weak self] in
+            let summary: CostSummary? = await Task.detached(priority: .utility) {
+                guard let data = try? Data(contentsOf: url) else { return nil }
+                return CostCalculator.summarize(transcript: data)
+            }.value
+            guard !Task.isCancelled, let self, let summary else { return }
+            self.sessionCosts[sessionID] = summary
+            self.costTasks[sessionID] = nil
+        }
+    }
+
+    /// Sets a human title derived from the agent's first prompt, but only while the session still has
+    /// its default profile name (never clobbers a name the user chose).
+    func applyDerivedTitle(_ prompt: String, to sessionID: TerminalSession.ID) {
+        guard let index = workspace.sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        let session = workspace.sessions[index]
+        let isDefaultTitle = session.title == session.profile.rawValue
+            || session.title == "\(session.profile.rawValue) Isolated"
+        guard isDefaultTitle else { return }
+
+        let firstLine = prompt.split(separator: "\n").first.map(String.init)?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        guard !firstLine.isEmpty else { return }
+
+        let title = firstLine.count > 40
+            ? String(firstLine.prefix(40)).trimmingCharacters(in: .whitespaces) + "\u{2026}"
+            : firstLine
+        workspace.sessions[index].title = title
+        schedulePersist()
     }
 
     private func persist() {

@@ -221,6 +221,13 @@ private struct SessionRow: View {
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
                 }
+
+                if let cost = store.sessionCosts[session.id], cost.costUSD > 0 {
+                    Label(cost.costUSD.formatted(.currency(code: "USD").precision(.fractionLength(2))),
+                          systemImage: "dollarsign.circle")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                }
             }
 
             Spacer()

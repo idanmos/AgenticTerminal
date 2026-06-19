@@ -73,9 +73,19 @@ final class HookSupervisor {
     // MARK: - Routing
 
     private func handle(_ event: HookEvent) {
-        let signal = HookEventInterpreter.interpret(event)
         guard let paneID = resolvePane(for: event) else { return }
+        let signal = HookEventInterpreter.interpret(event)
         store?.ingestSupervisionEvent(signal, for: paneID)
+
+        // Derive a human session title from the first prompt.
+        if case .promptSubmitted(let prompt) = signal {
+            store?.applyDerivedTitle(prompt, to: paneID)
+        }
+
+        // Recompute local cost from the agent's transcript on any event that carries its path.
+        if let transcriptPath = event.transcriptPath {
+            store?.refreshCost(for: paneID, transcriptPath: transcriptPath)
+        }
     }
 
     private func resolvePane(for event: HookEvent) -> TerminalSession.ID? {

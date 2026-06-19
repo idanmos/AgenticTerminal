@@ -16,6 +16,7 @@ struct HookEvent: Codable, Equatable, Sendable {
     var notificationType: String?
     var toolName: String?
     var transcriptPath: String?
+    var prompt: String?
 
     enum CodingKeys: String, CodingKey {
         case sessionID = "session_id"
@@ -25,6 +26,7 @@ struct HookEvent: Codable, Equatable, Sendable {
         case notificationType = "notification_type"
         case toolName = "tool_name"
         case transcriptPath = "transcript_path"
+        case prompt
     }
 
     static func decode(from data: Data) -> HookEvent? {
@@ -45,7 +47,13 @@ enum HookSupervisionEvent: Equatable, Sendable {
     case started
     /// A session ended.
     case ended
-    /// An event we deliberately don't surface (PreToolUse/PostToolUse/UserPromptSubmit/unknown).
+    /// The agent began a tool call (PreToolUse) - a timeline span start, not a status change.
+    case toolStarted(String)
+    /// The agent finished a tool call (PostToolUse) - a timeline span end.
+    case toolFinished(String)
+    /// The user submitted a prompt (UserPromptSubmit) - used to derive a human session title.
+    case promptSubmitted(String)
+    /// An event we deliberately don't surface.
     case ignored
 }
 
@@ -63,9 +71,16 @@ enum HookEventInterpreter {
             return .started
         case "SessionEnd":
             return .ended
-        case "PreToolUse", "PostToolUse", "UserPromptSubmit", "SubagentStop", "PreCompact":
-            // Too granular to flip the pane's status; the approve/deny flow handles PreToolUse
-            // separately as a blocking decision rather than a status change.
+        case "PreToolUse":
+            // A timeline span start (NOT a status flip). The approve/deny flow handles PreToolUse
+            // separately as a blocking decision.
+            return .toolStarted(event.toolName ?? "tool")
+        case "PostToolUse":
+            return .toolFinished(event.toolName ?? "tool")
+        case "UserPromptSubmit":
+            let prompt = (event.prompt ?? event.message)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return .promptSubmitted(prompt)
+        case "SubagentStop", "PreCompact":
             return .ignored
         default:
             return .ignored

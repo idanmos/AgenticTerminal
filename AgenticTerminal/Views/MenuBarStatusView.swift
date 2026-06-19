@@ -116,6 +116,13 @@ struct MenuBarContentView: View {
 
             Spacer()
 
+            if store.fleetCostUSD > 0 {
+                Text(store.fleetCostUSD.formatted(.currency(code: "USD").precision(.fractionLength(2))))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .help("Total local spend across all sessions")
+            }
+
             Text("\(store.activeSessions.count) active")
                 .font(.caption)
                 .foregroundStyle(.secondary)
