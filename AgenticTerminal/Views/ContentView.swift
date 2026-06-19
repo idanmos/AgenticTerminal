@@ -6,6 +6,7 @@ struct ContentView: View {
     @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = true
     @State private var isCommandPalettePresented = false
     @State private var isStatsPresented = false
+    @State private var isInboxPresented = false
     @State private var remoteControlServer = RemoteControlServer()
 
     var body: some View {
@@ -24,6 +25,10 @@ struct ContentView: View {
                 stats: RemoteWorkspaceStats(snapshot: RemoteWorkspaceSnapshot(store: store)),
                 onClose: { isStatsPresented = false }
             )
+        }
+        .sheet(isPresented: $isInboxPresented) {
+            InboxView(onClose: { isInboxPresented = false })
+                .environment(store)
         }
         .sheet(isPresented: Binding(
             get: { remoteControlServer.pendingPairing != nil },
@@ -81,6 +86,13 @@ struct ContentView: View {
             } label: {
                 Label("Command Palette", systemImage: "command")
             }
+
+            Button {
+                isInboxPresented = true
+            } label: {
+                Label("Attention Inbox", systemImage: store.unresolvedInboxItems.isEmpty ? "tray" : "tray.full.fill")
+            }
+            .help(store.unresolvedInboxItems.isEmpty ? "Attention Inbox" : "\(store.unresolvedInboxItems.count) waiting on you")
 
             Button {
                 isStatsPresented = true

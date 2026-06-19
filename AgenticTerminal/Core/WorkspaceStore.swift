@@ -12,6 +12,9 @@ final class WorkspaceStore {
     var sessionMetadata: [TerminalSession.ID: WorkspaceMetadata] = [:]
     /// Per-session local cost/token totals, computed from each agent's transcript JSONL.
     var sessionCosts: [TerminalSession.ID: CostSummary] = [:]
+    /// Cross-session attention Inbox: every moment needing a human, newest last. Capped.
+    var inboxItems: [InboxItem] = []
+    static let maxInboxItems = 100
 
     /// Closed sessions kept for undo (oldest first, most-recent last), capped at `maxRecentlyClosed`.
     private(set) var recentlyClosed: [TerminalSession] = []
@@ -266,6 +269,7 @@ final class WorkspaceStore {
         sessionMetadata.removeValue(forKey: sessionID)
         sessionCosts.removeValue(forKey: sessionID)
         costTasks.removeValue(forKey: sessionID)?.cancel()
+        inboxItems.removeAll { $0.sessionID == sessionID }
 
         // Kill the child process and write the workspace to disk off the critical path:
         // signalling the PTY and the atomic file write must never block the UI.
@@ -387,6 +391,7 @@ final class WorkspaceStore {
         guard let index = workspace.sessions.firstIndex(where: { $0.id == sessionID }) else { return }
         workspace.sessions[index].unreadCount = 0
         workspace.sessions[index].lastNotification = nil
+        resolveInboxItems(for: sessionID)
         if [.needsInput, .blocked, .paused].contains(workspace.sessions[index].status) {
             workspace.sessions[index].status = runtimes[sessionID]?.isRunning == true ? .running : .ready
         }
@@ -423,7 +428,13 @@ final class WorkspaceStore {
             handleRuntimeEvent(.blocked(message), for: sessionID)
         case .waitingForInput(let message):
             handleRuntimeEvent(.attention(message), for: sessionID)
-        case .turnFinished, .started, .ended, .toolStarted, .toolFinished, .promptSubmitted, .ignored:
+        case .turnFinished:
+            // Only surface a "finished" Inbox item if you weren't watching that pane.
+            if selectedSessionID != sessionID {
+                handleRuntimeEvent(.output, for: sessionID) // refresh activity/metadata timestamp
+                recordInboxItem(.finished, message: "Finished its turn.", for: sessionID)
+            }
+        case .started, .ended, .toolStarted, .toolFinished, .promptSubmitted, .ignored:
             // These don't change pane status; HookSupervisor consumes them for titles/cost/timeline.
             break
         }
@@ -446,6 +457,7 @@ final class WorkspaceStore {
             workspace.sessions[index].status = .needsInput
             workspace.sessions[index].unreadCount += 1
             workspace.sessions[index].lastNotification = message
+            recordInboxItem(.needsInput, message: message, for: sessionID)
             if selectedSessionID != sessionID {
                 deliverNotification(title: workspace.sessions[index].title, body: message)
             }
@@ -453,6 +465,7 @@ final class WorkspaceStore {
             workspace.sessions[index].status = .blocked
             workspace.sessions[index].unreadCount += 1
             workspace.sessions[index].lastNotification = message
+            recordInboxItem(.blocked, message: message, for: sessionID)
             deliverNotification(title: workspace.sessions[index].title, body: message)
         }
 
@@ -477,6 +490,29 @@ final class WorkspaceStore {
             self.metadataTasks[id] = nil
         }
     }
+
+    // MARK: - Attention Inbox
+
+    var unresolvedInboxItems: [InboxItem] { inboxItems.filter { !$0.isResolved } }
+
+    func recordInboxItem(_ kind: InboxItem.Kind, message: String, for sessionID: TerminalSession.ID) {
+        guard let session = workspace.sessions.first(where: { $0.id == sessionID }) else { return }
+        inboxItems.append(InboxItem(sessionID: sessionID, sessionTitle: session.title, kind: kind, message: message))
+        if inboxItems.count > Self.maxInboxItems {
+            inboxItems.removeFirst(inboxItems.count - Self.maxInboxItems)
+        }
+    }
+
+    /// Marks a session's pending Inbox items resolved (called when the user views that session).
+    func resolveInboxItems(for sessionID: TerminalSession.ID) {
+        for index in inboxItems.indices where inboxItems[index].sessionID == sessionID && !inboxItems[index].isResolved {
+            inboxItems[index].isResolved = true
+        }
+    }
+
+    func clearInbox() { inboxItems.removeAll() }
+
+    // MARK: - Cost
 
     /// Total local spend across all sessions with a known cost.
     var fleetCostUSD: Double { sessionCosts.values.reduce(0) { $0 + $1.costUSD } }

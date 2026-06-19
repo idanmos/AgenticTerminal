@@ -389,6 +389,40 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(backups.count, 1, "the corrupt file must be quarantined exactly once")
     }
 
+    func testAttentionEventAddsInboxItem() async {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        let runtime = store.runtime(for: session)
+
+        runtime.consumeOutput("Do you want to proceed?")
+        await drainMainQueue()
+
+        XCTAssertEqual(store.unresolvedInboxItems.count, 1)
+        XCTAssertEqual(store.unresolvedInboxItems.first?.kind, .needsInput)
+        XCTAssertEqual(store.unresolvedInboxItems.first?.sessionID, session.id)
+    }
+
+    func testSelectingSessionResolvesItsInboxItems() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        store.recordInboxItem(.blocked, message: "boom", for: session.id)
+        XCTAssertEqual(store.unresolvedInboxItems.count, 1)
+
+        store.selectSession(session)
+
+        XCTAssertTrue(store.unresolvedInboxItems.isEmpty, "viewing a session clears its Inbox items")
+    }
+
+    func testClosingSessionRemovesItsInboxItems() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        store.recordInboxItem(.blocked, message: "boom", for: session.id)
+
+        store.closeSession(session)
+
+        XCTAssertTrue(store.inboxItems.isEmpty)
+    }
+
     func testPerSessionCostCapPausesAndInterruptsTheSession() {
         let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
         let store = makeStore(sessions: [session])
