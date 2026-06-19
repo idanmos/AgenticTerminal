@@ -99,16 +99,17 @@ struct ClaudeHooksInstaller {
     private func loadSettings() throws -> [String: Any] {
         guard FileManager.default.fileExists(atPath: settingsURL.path) else { return [:] }
         let data = try Data(contentsOf: settingsURL)
-        guard !data.isEmpty else { return [:] }
-        let object = try JSONSerialization.jsonObject(with: data)
-        return (object as? [String: Any]) ?? [:]
+        // A settings.json that parses to a non-object (e.g. a top-level array) throws rather than
+        // collapsing to `[:]`, which would make `install()` overwrite the user's whole file.
+        return try CodexHooksInstaller.parseSettings(data, source: settingsURL)
     }
 
     private func backupIfPresent() throws {
         guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
+        // Unique (ms + random) so same-second install/uninstall can't clobber the pristine backup.
+        let unique = "\(Int(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8))"
         let backup = settingsURL.deletingPathExtension()
-            .appendingPathExtension("agentic-backup-\(Int(Date().timeIntervalSince1970)).json")
-        try? FileManager.default.removeItem(at: backup)
+            .appendingPathExtension("agentic-backup-\(unique).json")
         try FileManager.default.copyItem(at: settingsURL, to: backup)
     }
 
