@@ -367,6 +367,17 @@ final class WorkspaceStore {
         runtime(for: session).writeIfRunning("\u{3}")
     }
 
+    /// Fleet "panic stop": sends Ctrl-C to every active session at once. Non-destructive (it's the
+    /// same interrupt a user types), so it needs no confirmation - the kill-switch the roadmap calls
+    /// for when several agents are running away at once.
+    func interruptAllActiveSessions() {
+        for session in activeSessions {
+            sendInterrupt(to: session)
+        }
+    }
+
+    var hasActiveSessions: Bool { !activeSessions.isEmpty }
+
     func clearAttention(for sessionID: TerminalSession.ID) {
         guard let index = workspace.sessions.firstIndex(where: { $0.id == sessionID }) else { return }
         workspace.sessions[index].unreadCount = 0
