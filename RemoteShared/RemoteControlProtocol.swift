@@ -18,16 +18,17 @@ enum PairingMessage: Codable, Hashable {
     /// Phone -> Mac, immediately after connecting. Identifies the device so the Mac can decide
     /// whether it is already trusted.
     case hello(deviceID: String, deviceName: String)
-    /// Mac -> Phone: this is a new device; show the code-entry screen. `macID` lets the phone
-    /// remember this Mac once paired.
-    case codeRequired(macID: String, macName: String)
+    /// Mac -> Phone: this is a new device; show the code-entry screen. Carries the Mac's one-time
+    /// ECDH public key and the per-pairing salt; `macID` lets the phone remember this Mac once paired.
+    case codeRequired(macID: String, macName: String, ephemeralPublicKey: Data, salt: Data)
     /// Mac -> Phone: device recognized; reuse the remembered key, no code needed.
     case resumed(macID: String)
     /// Phone -> Mac: I have no remembered key for you (e.g. the app was reinstalled); treat me as
     /// a new device and show a code.
     case needsCode
-    /// Phone -> Mac: proof that I derived the key from the code you are showing.
-    case confirm(deviceID: String, proof: Data)
+    /// Phone -> Mac: the phone's one-time ECDH public key plus a proof sealed with the session key
+    /// it derived from (its private key, the Mac's public key, the code, the salt).
+    case confirm(deviceID: String, ephemeralPublicKey: Data, proof: Data)
     /// Mac -> Phone: proof accepted, we are paired.
     case paired
     /// Mac -> Phone: proof rejected (wrong code) or the pairing lapsed.
