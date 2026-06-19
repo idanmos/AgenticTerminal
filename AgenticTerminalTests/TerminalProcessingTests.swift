@@ -208,6 +208,105 @@ final class TerminalProcessingTests: XCTestCase {
         XCTAssertEqual(removed["model"] as? String, "opus")
     }
 
+    // MARK: - Codex hook adapter interpretation
+
+    func testCodexAdapterMapsPermissionRequestToBlocked() {
+        let adapter = CodexHookAdapter()
+        XCTAssertEqual(adapter.interpret(event("PermissionRequest", message: "Run shell command?")),
+                       .needsPermission("Run shell command?"))
+    }
+
+    func testCodexAdapterFallsBackToToolNameForPermission() {
+        let adapter = CodexHookAdapter()
+        XCTAssertEqual(adapter.interpret(event("PermissionRequest", tool: "shell")),
+                       .needsPermission("Permission requested for shell"))
+    }
+
+    func testCodexAdapterMapsLifecycleAndSpans() {
+        let adapter = CodexHookAdapter()
+        XCTAssertEqual(adapter.interpret(event("Stop")), .turnFinished)
+        XCTAssertEqual(adapter.interpret(event("SessionStart")), .started)
+        XCTAssertEqual(adapter.interpret(event("SessionEnd")), .ended)
+        XCTAssertEqual(adapter.interpret(event("PreToolUse", tool: "apply_patch")), .toolStarted("apply_patch"))
+        XCTAssertEqual(adapter.interpret(event("PostToolUse", tool: "apply_patch")), .toolFinished("apply_patch"))
+    }
+
+    func testCodexAdapterCapturesPromptAndIgnoresNoise() {
+        let adapter = CodexHookAdapter()
+        let prompt = HookEvent(hookEventName: "UserPromptSubmit", prompt: "Add a retry to the network layer")
+        XCTAssertEqual(adapter.interpret(prompt), .promptSubmitted("Add a retry to the network layer"))
+        XCTAssertEqual(adapter.interpret(event("SubagentStop")), .ignored)
+        XCTAssertEqual(adapter.interpret(event("PreCompact")), .ignored)
+        XCTAssertEqual(adapter.interpret(event("PostCompact")), .ignored)
+    }
+
+    // MARK: - CLI hook adapter registry routing
+
+    func testRegistryRoutesByWireID() {
+        XCTAssertEqual(CLIHookAdapterRegistry.adapter(for: "codex").profile, .codex)
+        XCTAssertEqual(CLIHookAdapterRegistry.adapter(for: "claude").profile, .claudeCode)
+    }
+
+    func testRegistryDefaultsToClaudeForMissingOrUnknownCLI() {
+        // Claude's HTTP hook sends no header; unknown ids must not drop events.
+        XCTAssertEqual(CLIHookAdapterRegistry.adapter(for: nil).profile, .claudeCode)
+        XCTAssertEqual(CLIHookAdapterRegistry.adapter(for: "totally-new-cli").profile, .claudeCode)
+    }
+
+    // MARK: - Codex hooks.json installer (pure merge)
+
+    private let codexCommand = "'/Users/x/Library/Application Support/AgenticTerminal/agentic-bridge.sh' codex"
+
+    func testCodexInstallerMergesCommandHookIntoEmptySettings() {
+        let merged = CodexHooksInstaller.merging(into: [:], command: codexCommand)
+        let hooks = merged["hooks"] as? [String: Any]
+        XCTAssertNotNil(hooks)
+        for event in CodexHooksInstaller.managedEvents {
+            let groups = hooks?[event] as? [[String: Any]]
+            XCTAssertEqual(groups?.count, 1)
+            XCTAssertEqual(groups?.first?["matcher"] as? String, "*")
+            let inner = groups?.first?["hooks"] as? [[String: Any]]
+            XCTAssertEqual(inner?.first?["type"] as? String, "command")
+            XCTAssertEqual(inner?.first?["command"] as? String, codexCommand)
+        }
+    }
+
+    func testCodexInstallerReplacesOwnEntryInsteadOfDuplicating() {
+        let once = CodexHooksInstaller.merging(into: [:], command: codexCommand)
+        let twice = CodexHooksInstaller.merging(into: once, command: codexCommand)
+        let groups = (twice["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]]
+        XCTAssertEqual(groups?.count, 1, "re-installing must not duplicate our entry")
+    }
+
+    func testCodexInstallerPreservesOtherHooksAndRemovesOnlyOurs() {
+        let settings: [String: Any] = [
+            "hooks": ["Stop": [["hooks": [["type": "command", "command": "echo done"]]]]]
+        ]
+        let merged = CodexHooksInstaller.merging(into: settings, command: codexCommand)
+        let stop = (merged["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]]
+        XCTAssertEqual(stop?.count, 2, "the user's existing Stop hook must be kept alongside ours")
+
+        let removed = CodexHooksInstaller.removingManagedHooks(from: merged)
+        let afterRemoval = (removed["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]]
+        XCTAssertEqual(afterRemoval?.count, 1, "removal strips only our bridge entry")
+        let keptCommand = ((afterRemoval?.first?["hooks"] as? [[String: Any]])?.first?["command"]) as? String
+        XCTAssertEqual(keptCommand, "echo done")
+    }
+
+    // MARK: - Hook settings parsing safety
+
+    func testParseSettingsThrowsOnNonObjectJSONInsteadOfDiscardingFile() throws {
+        let url = CodexHooksInstaller.defaultSettingsURL
+        // Empty -> empty dict (a fresh install is fine).
+        XCTAssertEqual(try CodexHooksInstaller.parseSettings(Data(), source: url).count, 0)
+        // A valid object round-trips.
+        let dict = try CodexHooksInstaller.parseSettings(Data("{\"hooks\":{}}".utf8), source: url)
+        XCTAssertNotNil(dict["hooks"])
+        // A top-level array parses as JSON but is NOT a config object: must throw, so install()
+        // refuses to overwrite (and destroy) the user's file rather than collapsing it to [:].
+        XCTAssertThrowsError(try CodexHooksInstaller.parseSettings(Data("[1,2,3]".utf8), source: url))
+    }
+
     // MARK: - HTTP request parsing
 
     func testHTTPParserParsesCompletePost() {

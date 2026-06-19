@@ -58,9 +58,12 @@ final class HookEventListener: @unchecked Sendable {
     private var buffers: [ObjectIdentifier: Data] = [:]
 
     let token: String
-    private let onEvent: @Sendable (HookEvent) -> Void
+    /// Delivers the CLI wire id (from the `X-Agentic-CLI` header; nil for Claude's headerless HTTP
+    /// hook) and the raw body. The owner picks the matching adapter and decodes - the listener stays
+    /// CLI-agnostic transport.
+    private let onEvent: @Sendable (String?, Data) -> Void
 
-    init(token: String = HookEventListener.makeToken(), onEvent: @escaping @Sendable (HookEvent) -> Void) {
+    init(token: String = HookEventListener.makeToken(), onEvent: @escaping @Sendable (String?, Data) -> Void) {
         self.token = token
         self.onEvent = onEvent
     }
@@ -176,9 +179,8 @@ final class HookEventListener: @unchecked Sendable {
             respondAndClose(box, status: "404 Not Found")
             return
         }
-        if let event = HookEvent.decode(from: request.body) {
-            onEvent(event)
-        }
+        // Route by the bridge's CLI header; absent for Claude's direct HTTP hook (defaults to Claude).
+        onEvent(request.headers["x-agentic-cli"], request.body)
         // For now we always acknowledge; the blocking approve/deny decision is a later increment.
         respondAndClose(box, status: "200 OK", body: "{}")
     }

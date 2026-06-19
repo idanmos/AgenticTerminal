@@ -119,6 +119,34 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            Section("Codex Hooks") {
+                HStack {
+                    Label(hooks.isCodexInstalled ? "Installed" : "Not installed",
+                          systemImage: hooks.isCodexInstalled ? "checkmark.seal.fill" : "seal")
+                        .foregroundStyle(hooks.isCodexInstalled ? .green : .secondary)
+                    Spacer()
+                    if hooks.isCodexInstalled {
+                        Button("Remove") { hooks.uninstallCodexHooks() }
+                            .buttonStyle(.borderless)
+                    } else {
+                        Button("Install") { hooks.installCodexHooks() }
+                            .buttonStyle(.borderless)
+                            .disabled(hooks.listenerURL == nil)
+                    }
+                }
+
+                if let error = hooks.codexLastError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                Text("Registers a small bridge in Codex's ~/.codex/hooks.json so approval prompts, turn completions, and tool activity come from Codex's own lifecycle hooks. The bridge forwards events to the same loopback listener and fails open when the app isn't running, so it never blocks Codex; your hooks.json is backed up before any change.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Section("Trusted Devices") {
                 if trustedDevices.isEmpty {
                     Text("No paired devices yet. Open the iPhone app and enter the code shown when it connects.")
