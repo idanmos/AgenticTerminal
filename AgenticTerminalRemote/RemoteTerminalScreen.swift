@@ -16,7 +16,7 @@ struct RemoteTerminalScreen: View {
             }
             .onDisappear {
                 client.unsubscribeOutput(sessionID: session.id)
-                client.onOutput = nil
+                client.removeOutputHandler(for: session.id)
             }
     }
 }

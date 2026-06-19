@@ -19,6 +19,8 @@ struct TerminalWorkspaceView: View {
             } else {
                 if session.profile == .custom {
                     CustomCommandPanel(session: session)
+                        .id(session.id) // fresh @State per session, so switching custom sessions
+                                        // doesn't show the previous session's command
                         .padding(.horizontal, 10)
                         .padding(.bottom, 10)
                 } else {
