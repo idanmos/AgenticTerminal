@@ -29,6 +29,9 @@ final class TerminalRuntime: ObservableObject, Identifiable {
     private var outputSanitizer = TerminalOutputSanitizer()
     private let activityClassifier = TerminalActivityClassifier()
     private var scrollbackUTF16Length = 0
+    /// Trailing bytes of an incomplete UTF-8 sequence carried over from the previous `ingest` chunk,
+    /// so a multibyte code point split across two PTY reads isn't decoded into U+FFFD.
+    private var pendingUTF8: [UInt8] = []
 
     var processGroupID: pid_t? {
         process?.processGroupID
@@ -118,11 +121,47 @@ final class TerminalRuntime: ObservableObject, Identifiable {
     func ingest(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
 
+        // The raw path is byte-accurate and is what SwiftTerm renders, so it always gets the full
+        // chunk verbatim.
         rawScrollback.append(contentsOf: bytes)
         trimRawScrollbackIfNeeded()
         rawObservers.values.forEach { $0(bytes) }
 
-        consumeOutput(String(decoding: bytes, as: UTF8.self))
+        // The text path (scrollback + notification classifier) decodes only on UTF-8 boundaries:
+        // any incomplete multibyte sequence at the chunk's tail is held back for the next read.
+        pendingUTF8.append(contentsOf: bytes)
+        let decodableCount = Self.completeUTF8PrefixLength(pendingUTF8)
+        guard decodableCount > 0 else { return }
+        let decodable = pendingUTF8[..<decodableCount]
+        let text = String(decoding: decodable, as: UTF8.self)
+        pendingUTF8.removeFirst(decodableCount)
+        consumeOutput(text)
+    }
+
+    /// Returns the number of leading bytes of `bytes` that form complete UTF-8 sequences, so a
+    /// multibyte code point straddling a read() boundary stays buffered instead of being mangled.
+    static func completeUTF8PrefixLength(_ bytes: [UInt8]) -> Int {
+        guard !bytes.isEmpty else { return 0 }
+        // The final sequence can be at most 4 bytes, so its lead byte is within the last 4.
+        let lowerBound = max(0, bytes.count - 4)
+        var index = bytes.count - 1
+        while index >= lowerBound {
+            let byte = bytes[index]
+            let isContinuation = byte & 0b1100_0000 == 0b1000_0000
+            if !isContinuation {
+                let expected: Int
+                if byte & 0b1000_0000 == 0 { expected = 1 }
+                else if byte & 0b1110_0000 == 0b1100_0000 { expected = 2 }
+                else if byte & 0b1111_0000 == 0b1110_0000 { expected = 3 }
+                else if byte & 0b1111_1000 == 0b1111_0000 { expected = 4 }
+                else { expected = 1 } // invalid lead byte: let the decoder substitute it now
+                let available = bytes.count - index
+                return available >= expected ? bytes.count : index
+            }
+            index -= 1
+        }
+        // No lead byte within the last 4 (malformed run): decode everything and let substitution happen.
+        return bytes.count
     }
 
     private func trimRawScrollbackIfNeeded() {
@@ -292,69 +331,46 @@ final class TerminalActivityClassifier {
     private var lastAttentionSignature: String?
     private let maxMessageLength = 140
 
-    func classify(_ text: String) -> TerminalRuntimeEvent {
-        let normalizedLines = normalizedLines(from: text)
-        let normalized = normalizedLines
-            .joined(separator: " ")
-            .lowercased()
+    // "Blocked"/"Needs input" detection splits needles into PHRASES (matched as substrings - they
+    // carry punctuation or multiple words, so they don't overmatch) and WORDS (matched as whole
+    // tokens, so "allow" no longer fires on "allowed", "blocked" not on "unblocked", etc.).
+    private static let blockedPhrases = ["permission denied", "command not found", "error:", "mcp startup incomplete"]
+    private static let blockedWords = ["failed", "blocked"]
+    private static let attentionPhrases = ["continue?", "press enter", "waiting for input", "do you want to", "proceed?", "y/n", "yes/no"]
+    private static let attentionWords = ["approve", "allow"]
 
-        if containsAny(normalized, needles: [
-            "permission denied",
-            "command not found",
-            "failed",
-            "error:",
-            "blocked",
-            "mcp startup incomplete"
-        ]) {
+    func classify(_ text: String) -> TerminalRuntimeEvent {
+        let lines = normalizedLines(from: text)
+
+        if let line = lastLine(in: lines, words: Self.blockedWords, phrases: Self.blockedPhrases) {
             return deduplicated(.blocked(message(
                 prefix: "Blocked",
                 fallback: "Session appears blocked or failed.",
-                lines: normalizedLines,
-                matching: [
-                    "permission denied",
-                    "command not found",
-                    "failed",
-                    "error:",
-                    "blocked",
-                    "mcp startup incomplete"
-                ]
+                line: line
             )))
         }
 
-        if containsAny(normalized, needles: [
-            "continue?",
-            "approve",
-            "allow",
-            "press enter",
-            "waiting for input",
-            "do you want to",
-            "proceed?",
-            "y/n",
-            "yes/no"
-        ]) {
+        if let line = lastLine(in: lines, words: Self.attentionWords, phrases: Self.attentionPhrases) {
             return deduplicated(.attention(message(
                 prefix: "Needs input",
                 fallback: "Session is waiting for input.",
-                lines: normalizedLines,
-                matching: [
-                    "continue?",
-                    "approve",
-                    "allow",
-                    "press enter",
-                    "waiting for input",
-                    "do you want to",
-                    "proceed?",
-                    "y/n",
-                    "yes/no"
-                ]
+                line: line
             )))
         }
 
         return .output
     }
 
-    private func containsAny(_ text: String, needles: [String]) -> Bool {
-        needles.contains { text.contains($0) }
+    /// The most recent line matching any phrase (substring) or whole-word token.
+    private func lastLine(in lines: [String], words: [String], phrases: [String]) -> String? {
+        lines.last { lineMatches($0.lowercased(), words: words, phrases: phrases) }
+    }
+
+    private func lineMatches(_ lowerLine: String, words: [String], phrases: [String]) -> Bool {
+        if phrases.contains(where: { lowerLine.contains($0) }) { return true }
+        guard !words.isEmpty else { return false }
+        let tokens = Set(lowerLine.split { !($0.isLetter || $0.isNumber) }.map(String.init))
+        return words.contains(where: tokens.contains)
     }
 
     private func normalizedLines(from text: String) -> [String] {
@@ -369,19 +385,7 @@ final class TerminalActivityClassifier {
             .filter { !$0.isEmpty }
     }
 
-    private func message(
-        prefix: String,
-        fallback: String,
-        lines: [String],
-        matching needles: [String]
-    ) -> String {
-        guard let line = lines.last(where: { line in
-            let normalized = line.lowercased()
-            return needles.contains { normalized.contains($0) }
-        }) else {
-            return fallback
-        }
-
+    private func message(prefix: String, fallback: String, line: String) -> String {
         let excerpt = truncated(line)
         return excerpt.isEmpty ? fallback : "\(prefix): \(excerpt)"
     }

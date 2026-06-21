@@ -2,6 +2,22 @@ import SwiftUI
 
 struct SidebarView: View {
     @Environment(WorkspaceStore.self) private var store
+    @State private var sessionToRename: TerminalSession?
+    @State private var draftName = ""
+    @State private var searchText = ""
+
+    /// Sessions filtered by the sidebar search field (title, agent type, working-directory name, or
+    /// the latest prompt) - the at-a-glance triage that matters once you're running many agents.
+    private var filteredSessions: [TerminalSession] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return store.workspace.sessions }
+        return store.workspace.sessions.filter { session in
+            session.title.lowercased().contains(query)
+                || session.profile.rawValue.lowercased().contains(query)
+                || session.cwd.lastPathComponent.lowercased().contains(query)
+                || (session.lastNotification?.lowercased().contains(query) ?? false)
+        }
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -16,7 +32,12 @@ struct SidebarView: View {
             }
 
             Section("Sessions") {
-                ForEach(store.workspace.sessions) { session in
+                if filteredSessions.isEmpty {
+                    Text(searchText.isEmpty ? "No sessions yet." : "No sessions match \u{201C}\(searchText)\u{201D}.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(filteredSessions) { session in
                     SessionRow(session: session)
                         .tag(session.id)
                         .contextMenu {
@@ -25,8 +46,17 @@ struct SidebarView: View {
                                 store.layout = .focus
                             }
 
+                            Button("Rename…") {
+                                draftName = session.title
+                                sessionToRename = session
+                            }
+
                             Button("Start") {
                                 store.markRunning(session)
+                            }
+
+                            Button("Review Changes…") {
+                                store.sessionToReview = session
                             }
 
                             Button("Duplicate") {
@@ -73,26 +103,11 @@ struct SidebarView: View {
 
             Section("Agents") {
                 ForEach(SessionProfile.allCases.filter(\.isAgent)) { profile in
-                    Menu {
-                        Button {
-                            store.addSession(profile: profile)
-                        } label: {
-                            Label("Launch in Current Workspace", systemImage: profile.systemImage)
-                        }
-
-                        Button {
-                            store.addIsolatedAgentSession(profile: profile)
-                        } label: {
-                            Label("Launch in Isolated Git Worktree", systemImage: "square.stack.3d.up")
-                        }
-                        .help("Creates a new branch and Git worktree, then starts \(profile.rawValue) there.")
-                    } label: {
-                        Label(profile.rawValue, systemImage: profile.systemImage)
-                    }
-                    .menuStyle(.borderlessButton)
+                    AgentLauncherRow(profile: profile)
                 }
             }
         }
+        .searchable(text: $searchText, placement: .sidebar, prompt: "Filter sessions")
         .toolbar {
             Button {
                 store.jumpToNextWaitingSession()
@@ -101,15 +116,88 @@ struct SidebarView: View {
             }
             .disabled(store.waitingSessions.isEmpty)
         }
+        .alert(
+            "Rename Session",
+            isPresented: Binding(
+                get: { sessionToRename != nil },
+                set: { presented in if !presented { sessionToRename = nil } }
+            ),
+            presenting: sessionToRename
+        ) { session in
+            TextField("Name", text: $draftName)
+            Button("Save") {
+                let trimmed = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    var updated = session
+                    updated.title = trimmed
+                    store.update(updated)
+                }
+                sessionToRename = nil
+            }
+            Button("Cancel", role: .cancel) { sessionToRename = nil }
+        }
     }
 
     private func launcherButton(_ profile: SessionProfile) -> some View {
         Button {
             store.addSession(profile: profile)
         } label: {
-            Label(profile.rawValue, systemImage: profile.systemImage)
+            SidebarLauncherLabel(profile: profile)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct AgentLauncherRow: View {
+    @Environment(WorkspaceStore.self) private var store
+    let profile: SessionProfile
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                store.addSession(profile: profile)
+            } label: {
+                SidebarLauncherLabel(profile: profile)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .help("Launch \(profile.rawValue) in the current workspace")
+
+            Button {
+                store.addSession(profile: profile)
+            } label: {
+                Image(systemName: "plus.rectangle.on.folder")
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.secondary)
+            .help("Launch \(profile.rawValue) in the current workspace")
+
+            Button {
+                store.addIsolatedAgentSession(profile: profile)
+            } label: {
+                Image(systemName: "square.stack.3d.up")
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.secondary)
+            .help("Create a new branch and Git worktree, then start \(profile.rawValue) there")
+        }
+    }
+}
+
+private struct SidebarLauncherLabel: View {
+    let profile: SessionProfile
+
+    var body: some View {
+        Label {
+            Text(profile.rawValue)
+                .foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: profile.systemImage)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -136,6 +224,13 @@ private struct SessionRow: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
+                }
+
+                if let cost = store.sessionCosts[session.id], cost.costUSD > 0 {
+                    Label(cost.costUSD.formatted(.currency(code: "USD").precision(.fractionLength(2))),
+                          systemImage: "dollarsign.circle")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
                 }
             }
 
@@ -167,6 +262,8 @@ private struct SessionRow: View {
             return .orange
         case .blocked:
             return .yellow
+        case .paused:
+            return .purple
         case .failed:
             return .red
         case .exited:

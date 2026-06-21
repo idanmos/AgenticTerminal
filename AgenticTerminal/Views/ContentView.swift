@@ -2,7 +2,12 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(WorkspaceStore.self) private var store
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = true
     @State private var isCommandPalettePresented = false
+    @State private var isStatsPresented = false
+    @State private var isInboxPresented = false
+    @State private var remoteControlServer = RemoteControlServer()
 
     var body: some View {
         NavigationSplitView {
@@ -14,6 +19,47 @@ struct ContentView: View {
         .sheet(isPresented: $isCommandPalettePresented) {
             CommandPaletteView()
                 .environment(store)
+        }
+        .sheet(isPresented: $isStatsPresented) {
+            RemoteStatsView(
+                stats: RemoteWorkspaceStats(snapshot: RemoteWorkspaceSnapshot(store: store)),
+                onClose: { isStatsPresented = false }
+            )
+        }
+        .sheet(isPresented: $isInboxPresented) {
+            InboxView(onClose: { isInboxPresented = false })
+                .environment(store)
+        }
+        .sheet(item: Binding(
+            get: { store.sessionToReview },
+            set: { store.sessionToReview = $0 }
+        )) { session in
+            DiffReviewView(session: session, onClose: { store.sessionToReview = nil })
+        }
+        .sheet(isPresented: Binding(
+            get: { remoteControlServer.pendingPairing != nil },
+            set: { presented in if !presented { remoteControlServer.cancelPendingPairing() } }
+        )) {
+            if let pairing = remoteControlServer.pendingPairing {
+                PairingCodePromptView(pairing: pairing) {
+                    remoteControlServer.cancelPendingPairing()
+                }
+            }
+        }
+        .onAppear {
+            RemoteControlSettings.registerDefaults()
+            remoteControlServer.configure(store: store)
+            updateRemoteControlServer()
+            HookSupervisor.shared.start(store: store)
+        }
+        .onChange(of: isRemoteControlEnabled) { _, _ in
+            updateRemoteControlServer()
+        }
+        .onChange(of: store.workspace.sessions) { _, _ in
+            remoteControlServer.broadcastSnapshot()
+        }
+        .onChange(of: store.selectedSessionID) { _, _ in
+            remoteControlServer.broadcastSnapshot()
         }
         .onChange(of: store.selectedSessionID) { _, sessionID in
             if let sessionID {
@@ -48,10 +94,37 @@ struct ContentView: View {
             }
 
             Button {
+                isInboxPresented = true
+            } label: {
+                Label("Attention Inbox", systemImage: store.unresolvedInboxItems.isEmpty ? "tray" : "tray.full.fill")
+            }
+            .help(store.unresolvedInboxItems.isEmpty ? "Attention Inbox" : "\(store.unresolvedInboxItems.count) waiting on you")
+
+            Button {
+                isStatsPresented = true
+            } label: {
+                Label("Statistics", systemImage: "chart.bar.xaxis")
+            }
+
+            Button {
+                openSettings()
+            } label: {
+                Label("Settings", systemImage: "gearshape")
+            }
+
+            Button {
                 store.addSession(profile: .terminal)
             } label: {
                 Label("New Terminal", systemImage: "plus")
             }
+        }
+    }
+
+    private func updateRemoteControlServer() {
+        if isRemoteControlEnabled {
+            remoteControlServer.start()
+        } else {
+            remoteControlServer.stop()
         }
     }
 }

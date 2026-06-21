@@ -67,8 +67,8 @@ final class ModelsTests: XCTestCase {
     }
 
     func testSessionActivityAndAttentionFlags() {
-        let activeStatuses: Set<SessionStatus> = [.running, .needsInput, .blocked]
-        let attentionStatuses: Set<SessionStatus> = [.needsInput, .blocked]
+        let activeStatuses: Set<SessionStatus> = [.running, .needsInput, .blocked, .paused]
+        let attentionStatuses: Set<SessionStatus> = [.needsInput, .blocked, .paused]
 
         for status in SessionStatus.allCases {
             let session = TerminalSession(

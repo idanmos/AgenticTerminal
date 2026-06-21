@@ -157,15 +157,52 @@ final class PTYProcess: @unchecked Sendable {
 
     func start() {
         lock.lock()
-        let shouldStart = masterFileDescriptor == -1
+        // `isTerminating` stays true until the read loop fully tears down, so a second start()
+        // can't forkpty a fresh child while the previous one is still draining (double-spawn).
+        let shouldStart = masterFileDescriptor == -1 && !isTerminating
         lock.unlock()
         guard shouldStart else { return }
+
+        // PARENT: build everything the child needs as C strings BEFORE forking. forkpty forks a
+        // multithreaded process; in the child only the calling thread survives, so any lock another
+        // thread held at fork time (malloc arena, environ) is frozen forever. The child must
+        // therefore call ONLY async-signal-safe primitives - no Swift allocation, no setenv, no
+        // string interpolation, no Foundation. All of that work happens here, in the parent.
+        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+        let argumentStrings = session.profile == .terminal
+            ? [shell, "-l"]
+            : [shell, "-lc", session.embeddedCommand]
+
+        var environment = ProcessInfo.processInfo.environment
+        for (key, value) in session.profile.environment { environment[key] = value }
+        let environmentStrings = environment.map { "\($0.key)=\($0.value)" }
+
+        let cShell = strdup(shell)
+        let cCwd = strdup(session.cwd.path)
+        let cArgv = Self.makeCStringArray(argumentStrings)
+        let cEnvp = Self.makeCStringArray(environmentStrings)
+        let cFailure = strdup("agentic-terminal: failed to launch shell\n")
+        let cFailureLength = cFailure.map { strlen($0) } ?? 0
+
+        defer {
+            free(cShell)
+            free(cCwd)
+            free(cFailure)
+            Self.freeCStringArray(cArgv)
+            Self.freeCStringArray(cEnvp)
+        }
 
         var master: Int32 = -1
         let pid = forkpty(&master, nil, nil, nil)
 
         if pid == 0 {
-            runChildProcess()
+            // CHILD: async-signal-safe only. The C buffers were copied into this address space by
+            // fork; we just pass the raw pointers (no ARC, no bridging) to execve.
+            setpgid(0, 0)
+            if let cCwd { _ = chdir(cCwd) }
+            if let cShell { _ = execve(cShell, cArgv, cEnvp) }
+            if let cFailure { _ = Darwin.write(2, cFailure, cFailureLength) }
+            _exit(127)
         } else if pid > 0 {
             lock.lock()
             childPID = pid
@@ -175,6 +212,26 @@ final class PTYProcess: @unchecked Sendable {
         } else {
             onOutput(Array("Failed to start embedded terminal: forkpty failed.\n".utf8))
         }
+    }
+
+    /// Builds a NULL-terminated C string array (argv/envp) using heap allocations made entirely in
+    /// the parent, so the forked child only ever reads them.
+    private static func makeCStringArray(_ strings: [String]) -> UnsafeMutablePointer<UnsafeMutablePointer<CChar>?> {
+        let array = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: strings.count + 1)
+        for (offset, string) in strings.enumerated() {
+            array[offset] = strdup(string)
+        }
+        array[strings.count] = nil
+        return array
+    }
+
+    private static func freeCStringArray(_ array: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) {
+        var index = 0
+        while let element = array[index] {
+            free(element)
+            index += 1
+        }
+        array.deallocate()
     }
 
     func write(_ input: String) {
@@ -259,52 +316,22 @@ final class PTYProcess: @unchecked Sendable {
 
                 self?.onOutput(Array(buffer[0..<byteCount]))
             }
-            Darwin.close(descriptor)
-            self?.markDescriptorClosed(descriptor)
+            self?.closeDescriptor(descriptor)
             self?.onExit()
         }
     }
 
-    private func markDescriptorClosed(_ descriptor: Int32) {
+    /// Clears the descriptor field and closes the fd as a single locked step, so no other thread
+    /// can observe a stale-but-non-negative descriptor and direct a write/resize at a recycled fd.
+    private func closeDescriptor(_ descriptor: Int32) {
         lock.lock()
         if masterFileDescriptor == descriptor {
             masterFileDescriptor = -1
         }
+        Darwin.close(descriptor)
         childPID = -1
         isTerminating = false
         lock.unlock()
-    }
-
-    private func runChildProcess() -> Never {
-        setpgid(0, 0)
-        chdir(session.cwd.path)
-        session.profile.environment.forEach { key, value in
-            setenv(key, value, 1)
-        }
-
-        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let command = session.embeddedCommand
-
-        let arguments = session.profile == .terminal
-            ? [shell, "-l"]
-            : [shell, "-lc", command]
-        exec(shell, arguments: arguments)
-
-        fputs("Failed to exec \(shell)\n", stderr)
-        exit(127)
-    }
-
-    private func exec(_ executable: String, arguments: [String]) {
-        var cArguments = arguments.map { strdup($0) }
-        cArguments.append(nil)
-
-        cArguments.withUnsafeMutableBufferPointer { buffer in
-            _ = execv(executable, buffer.baseAddress)
-        }
-
-        for argument in cArguments {
-            free(argument)
-        }
     }
 }
 

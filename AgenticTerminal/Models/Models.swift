@@ -126,11 +126,11 @@ struct TerminalSession: Identifiable, Hashable, Codable {
     }
 
     var isActive: Bool {
-        status == .running || status == .needsInput || status == .blocked
+        status == .running || status == .needsInput || status == .blocked || status == .paused
     }
 
     var needsAttention: Bool {
-        unreadCount > 0 || status == .needsInput || status == .blocked
+        unreadCount > 0 || status == .needsInput || status == .blocked || status == .paused
     }
 
     var launchCommand: String {
@@ -245,6 +245,7 @@ enum SessionStatus: String, CaseIterable, Identifiable, Hashable, Codable {
     case running = "Running"
     case needsInput = "Needs Input"
     case blocked = "Blocked"
+    case paused = "Paused"
     case failed = "Failed"
     case exited = "Exited"
 
@@ -260,6 +261,8 @@ enum SessionStatus: String, CaseIterable, Identifiable, Hashable, Codable {
             return "keyboard"
         case .blocked:
             return "pause.circle.fill"
+        case .paused:
+            return "hand.raised.fill"
         case .failed:
             return "exclamationmark.triangle.fill"
         case .exited:
@@ -275,9 +278,9 @@ enum WorkspaceLayout: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
-#if DEBUG
 extension TerminalSession {
-    /// Sample session for SwiftUI previews.
+    /// Sample session for SwiftUI previews. Not `#if DEBUG`-gated so unguarded `#Preview`
+    /// blocks compile in release builds too.
     static var preview: TerminalSession {
         TerminalSession(
             title: "Claude Code",
@@ -287,4 +290,3 @@ extension TerminalSession {
         )
     }
 }
-#endif

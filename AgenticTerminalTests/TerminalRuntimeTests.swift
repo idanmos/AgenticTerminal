@@ -59,6 +59,26 @@ final class TerminalRuntimeTests: XCTestCase {
         XCTAssertTrue(runtime.scrollback.allSatisfy { $0 == "x" })
     }
 
+    func testCompleteUTF8PrefixLengthHoldsBackSplitMultibyte() {
+        // "é" is 0xC3 0xA9. A buffer ending on the lead byte alone is incomplete; the full pair is not.
+        let full = Array("café".utf8)
+        let endsMidSequence = Array(full.dropLast())
+
+        XCTAssertEqual(TerminalRuntime.completeUTF8PrefixLength(endsMidSequence), endsMidSequence.count - 1)
+        XCTAssertEqual(TerminalRuntime.completeUTF8PrefixLength(full), full.count)
+    }
+
+    func testIngestReassemblesMultibyteSplitAcrossChunks() {
+        let runtime = TerminalRuntime(session: makeSession())
+        let bytes = Array("✅done".utf8) // ✅ is 3 bytes: 0xE2 0x9C 0x85
+
+        runtime.ingest(Array(bytes.prefix(2)))      // splits the emoji mid-sequence
+        runtime.ingest(Array(bytes.dropFirst(2)))
+
+        // Old per-chunk decoding produced U+FFFD here; the boundary buffer reassembles it intact.
+        XCTAssertEqual(runtime.scrollback, "✅done")
+    }
+
     func testUpdateAndTerminateWithoutStartedProcess() {
         let runtime = TerminalRuntime(session: makeSession(title: "Before"))
         let updated = makeSession(title: "After")
