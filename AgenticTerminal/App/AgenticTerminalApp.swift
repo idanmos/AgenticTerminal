@@ -54,6 +54,12 @@ struct AgenticTerminalApp: App {
                 }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
 
+                Button("Stop All Agents") {
+                    store.interruptAllActiveSessions()
+                }
+                .keyboardShortcut(".", modifiers: [.command, .shift])
+                .disabled(!store.hasActiveSessions)
+
                 if let selectedSession = store.selectedSession {
                     Button("Duplicate \(selectedSession.title)") {
                         store.duplicateSession(selectedSession)
@@ -73,6 +79,14 @@ struct AgenticTerminalApp: App {
             SettingsView()
                 .preferredColorScheme(appearance.colorScheme)
         }
+
+        MenuBarExtra {
+            MenuBarContentView()
+                .environment(store)
+        } label: {
+            MenuBarStatusLabel(waitingCount: store.waitingSessions.count)
+        }
+        .menuBarExtraStyle(.window)
     }
 
     private static func makeStore() -> WorkspaceStore {

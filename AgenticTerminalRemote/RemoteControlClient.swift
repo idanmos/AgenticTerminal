@@ -37,8 +37,19 @@ final class RemoteControlClient: NSObject, ObservableObject {
     private let trustStore = PairingTrustStore(role: "phone")
     /// The Mac currently being paired/resumed - the key we derive is remembered under this id.
     private var pendingMacID: String?
-    /// The active key for the connected Mac; nil before pairing completes (or in plaintext mode).
+    /// The Mac's one-time ECDH public key and the per-pairing salt, captured from `.codeRequired`
+    /// and consumed when the user submits the code.
+    private var pendingMacEphemeralPublicKey: Data?
+    private var pendingSalt: Data?
+    /// The active session key for the connected Mac; nil until the ECDH handshake completes.
     private var cryptoKey: SymmetricKey?
+
+    /// Auto-reconnect bookkeeping: a transient drop shouldn't force a manual re-pair. A trusted
+    /// device silently re-resumes (no code) on reconnect via the trust store.
+    private var lastConnectedPeer: MCPeerID?
+    private var reconnectAttempts = 0
+    private var reconnectTask: Task<Void, Never>?
+    private let maxReconnectAttempts = 4
 
     private let peerID = MCPeerID(displayName: "\(RemoteControlProtocol.phonePeerPrefix) \(UIDevice.current.name)")
     private lazy var session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
@@ -46,10 +57,15 @@ final class RemoteControlClient: NSObject, ObservableObject {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
+    /// The live client instance, so App Intents (Siri/Shortcuts/Control Center) can reach the active
+    /// LAN connection. Weak: the app's @StateObject owns the lifecycle.
+    static private(set) weak var current: RemoteControlClient?
+
     override init() {
         super.init()
         session.delegate = self
         browser.delegate = self
+        Self.current = self
     }
 
     func startBrowsing() {
@@ -61,20 +77,47 @@ final class RemoteControlClient: NSObject, ObservableObject {
     }
 
     func connect(to peer: MCPeerID) {
+        reconnectTask?.cancel()
+        reconnectAttempts = 0
         pairingState = .connecting
         cryptoKey = nil
         pendingMacID = nil
+        pendingMacEphemeralPublicKey = nil
+        pendingSalt = nil
         browser.invitePeer(peer, to: session, withContext: nil, timeout: 20)
         lastMessage = "Connecting to \(peer.displayName)..."
     }
 
     func disconnect() {
+        // Manual disconnect: stop any auto-reconnect and forget the peer so we don't re-invite it.
+        reconnectTask?.cancel()
+        lastConnectedPeer = nil
+        reconnectAttempts = 0
         session.disconnect()
         connectedPeerName = nil
         workspace = nil
         cryptoKey = nil
         pendingMacID = nil
+        pendingMacEphemeralPublicKey = nil
+        pendingSalt = nil
         pairingState = .idle
+    }
+
+    /// After a transient drop, re-invite the same peer with exponential backoff (1, 2, 4, 8 s) while
+    /// it remains discoverable. A trusted device re-resumes without a new code.
+    private func scheduleReconnectIfPossible(to peerID: MCPeerID) {
+        guard lastConnectedPeer == peerID, reconnectAttempts < maxReconnectAttempts else { return }
+        reconnectAttempts += 1
+        let delaySeconds = UInt64(1 << (reconnectAttempts - 1))
+        reconnectTask?.cancel()
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delaySeconds * 1_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            guard self.discoveredPeers.contains(peerID) else { return }
+            self.pairingState = .connecting
+            self.lastMessage = "Reconnecting to \(peerID.displayName)..."
+            self.browser.invitePeer(peerID, to: self.session, withContext: nil, timeout: 20)
+        }
     }
 
     // MARK: - Pairing
@@ -84,14 +127,30 @@ final class RemoteControlClient: NSObject, ObservableObject {
     func submitPairingCode(_ code: String) {
         let normalized = code.filter { !$0.isWhitespace }
         guard normalized.count == 6 else { return }
-        let key = RemoteCrypto.deriveKey(pairingCode: normalized)
+        guard let macPublicKey = pendingMacEphemeralPublicKey, let salt = pendingSalt else {
+            pairingState = .failed("Pairing handshake is incomplete. Reconnect to try again.")
+            return
+        }
+
+        // Generate our one-time key pair and derive the session key from the ECDH secret + the code.
+        let keyPair = RemoteCrypto.makeEphemeralKeyPair()
+        guard let key = RemoteCrypto.deriveSessionKey(
+            localPrivateKey: keyPair.privateKey,
+            peerPublicKey: macPublicKey,
+            pairingCode: normalized,
+            salt: salt
+        ) else {
+            pairingState = .failed("Could not complete the secure handshake.")
+            return
+        }
+
         cryptoKey = key
         pairingState = .verifying
         guard let proof = RemoteCrypto.seal(RemoteControlProtocol.pairingProof, with: key) else {
             pairingState = .failed("Could not prepare pairing proof.")
             return
         }
-        sendPairing(.confirm(deviceID: deviceID, proof: proof))
+        sendPairing(.confirm(deviceID: deviceID, ephemeralPublicKey: keyPair.publicKey, proof: proof))
     }
 
     func cancelPairing() {
@@ -100,8 +159,10 @@ final class RemoteControlClient: NSObject, ObservableObject {
 
     private func handlePairing(_ message: PairingMessage) {
         switch message {
-        case .codeRequired(let macID, let macName):
+        case .codeRequired(let macID, let macName, let ephemeralPublicKey, let salt):
             pendingMacID = macID
+            pendingMacEphemeralPublicKey = ephemeralPublicKey
+            pendingSalt = salt
             connectedPeerName = macName
             pairingState = .needsCode
 
@@ -134,9 +195,20 @@ final class RemoteControlClient: NSObject, ObservableObject {
 
     // MARK: - Live output
 
-    /// Set by the live-terminal view to receive raw output bytes for the session it is showing.
-    /// `(sessionID, bytes)` - the view filters to the session it cares about.
-    var onOutput: ((UUID, Data) -> Void)?
+    /// Per-session live-output handlers. Keyed by session id so several terminals (e.g. an iPad
+    /// split view) each receive only their own session's bytes, instead of a single shared closure
+    /// that the most-recent terminal would clobber and a disappearing one would nil out.
+    private var outputHandlers: [UUID: (Data) -> Void] = [:]
+
+    /// Registers the live-output handler for a session's terminal view.
+    func setOutputHandler(_ handler: @escaping (Data) -> Void, for sessionID: UUID) {
+        outputHandlers[sessionID] = handler
+    }
+
+    /// Removes only this session's handler (called from the view's onDisappear).
+    func removeOutputHandler(for sessionID: UUID) {
+        outputHandlers[sessionID] = nil
+    }
 
     /// Start mirroring a session's terminal output (the Mac replays scrollback, then streams live).
     func subscribeOutput(sessionID: UUID) {
@@ -156,19 +228,18 @@ final class RemoteControlClient: NSObject, ObservableObject {
             return
         }
 
+        guard let cryptoKey else {
+            lastMessage = "Pair with your Mac before sending commands."
+            return
+        }
+
         do {
             let encoded = try encoder.encode(command)
-            let body: Data
-            if let cryptoKey {
-                guard let sealed = RemoteCrypto.seal(encoded, with: cryptoKey) else {
-                    lastMessage = "Could not encrypt command."
-                    return
-                }
-                body = sealed
-            } else {
-                body = encoded
+            guard let sealed = RemoteCrypto.seal(encoded, with: cryptoKey) else {
+                lastMessage = "Could not encrypt command."
+                return
             }
-            let frame = try encoder.encode(RemoteFrame.data(body))
+            let frame = try encoder.encode(RemoteFrame.data(sealed))
             try session.send(frame, toPeers: session.connectedPeers, with: .reliable)
         } catch {
             lastMessage = "Could not send command: \(error.localizedDescription)"
@@ -216,6 +287,9 @@ extension RemoteControlClient: MCSessionDelegate {
             guard let self else { return }
             switch state {
             case .connected:
+                lastConnectedPeer = peerID
+                reconnectAttempts = 0
+                reconnectTask?.cancel()
                 lastMessage = "Connected to \(peerID.displayName)."
                 // Kick off the handshake: identify ourselves so the Mac can decide trusted vs new.
                 sendPairing(.hello(deviceID: deviceID, deviceName: UIDevice.current.name))
@@ -224,9 +298,14 @@ extension RemoteControlClient: MCSessionDelegate {
             case .notConnected:
                 connectedPeerName = nil
                 cryptoKey = nil
+                pendingMacEphemeralPublicKey = nil
+                pendingSalt = nil
                 workspace = nil
                 pairingState = .idle
                 lastMessage = "Disconnected from \(peerID.displayName)."
+                // Try to recover a transient drop automatically (no-op after a manual disconnect,
+                // which clears lastConnectedPeer).
+                scheduleReconnectIfPossible(to: peerID)
             @unknown default:
                 lastMessage = "Connection state changed."
             }
@@ -246,27 +325,22 @@ extension RemoteControlClient: MCSessionDelegate {
                 handlePairing(message)
 
             case .data(let body):
-                let plaintext: Data
-                if let cryptoKey {
-                    guard let opened = RemoteCrypto.open(body, with: cryptoKey) else {
-                        lastMessage = "Pairing code mismatch. Reconnect to your Mac."
-                        return
-                    }
-                    plaintext = opened
-                } else {
-                    plaintext = body
+                guard let cryptoKey, let plaintext = RemoteCrypto.open(body, with: cryptoKey) else {
+                    lastMessage = "Secure channel not established. Reconnect to your Mac."
+                    return
                 }
                 do {
                     let event = try decoder.decode(RemoteEvent.self, from: plaintext)
                     switch event {
                     case .snapshot(let snapshot):
                         workspace = snapshot
+                        LiveActivityController.shared.sync(with: snapshot)
                     case .error(let message):
                         lastMessage = message
                     case .accepted(let message):
                         lastMessage = message
                     case .output(let sessionID, let data):
-                        onOutput?(sessionID, data)
+                        outputHandlers[sessionID]?(data)
                     }
                 } catch {
                     lastMessage = "Could not read Mac update."

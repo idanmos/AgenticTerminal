@@ -59,10 +59,24 @@ final class WorkspaceStoreTests: XCTestCase {
         let store = makeStore(sessions: [busy])
         store.confirmsBusyClose = true
 
-        store.requestCloseSession(busy)
+        let didClose = store.requestCloseSession(busy)
 
+        XCTAssertFalse(didClose)
         XCTAssertEqual(store.pendingCloseConfirmation?.id, busy.id)
         XCTAssertEqual(store.workspace.sessions.map(\.id), [busy.id], "Session must not close until confirmed")
+    }
+
+    func testRequestCloseBusySessionCanBypassConfirmationForRemoteApprovedClose() {
+        let busy = makeSession(title: "Claude Code", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [busy])
+        store.confirmsBusyClose = true
+
+        let didClose = store.requestCloseSession(busy, bypassConfirmation: true)
+
+        XCTAssertTrue(didClose)
+        XCTAssertNil(store.pendingCloseConfirmation)
+        XCTAssertTrue(store.workspace.sessions.isEmpty)
+        XCTAssertEqual(store.recentlyClosed.last?.id, busy.id)
     }
 
     func testRequestCloseIdleSessionClosesImmediately() {
@@ -70,8 +84,9 @@ final class WorkspaceStoreTests: XCTestCase {
         let store = makeStore(sessions: [idle])
         store.confirmsBusyClose = true
 
-        store.requestCloseSession(idle)
+        let didClose = store.requestCloseSession(idle)
 
+        XCTAssertTrue(didClose)
         XCTAssertNil(store.pendingCloseConfirmation)
         XCTAssertTrue(store.workspace.sessions.isEmpty)
     }
@@ -359,6 +374,119 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(store.workspace.sessions[0].status, .running)
         XCTAssertEqual(store.workspace.sessions[0].unreadCount, 0)
         XCTAssertNotNil(store.workspace.sessions[0].lastActivityAt)
+    }
+
+    func testCorruptWorkspaceFileIsQuarantinedNotOverwritten() throws {
+        let url = temporaryPersistenceURL()
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("{ this is not valid workspace json".utf8).write(to: url)
+
+        let fallback = Workspace(
+            id: UUID(),
+            name: "Fresh Start",
+            rootPath: URL(fileURLWithPath: "/tmp"),
+            sessions: []
+        )
+        let store = WorkspaceStore(workspace: fallback, persistenceURL: url, requestNotifications: false)
+
+        // It fell back to the provided workspace rather than loading the unreadable data ...
+        XCTAssertEqual(store.workspace.name, "Fresh Start")
+        XCTAssertNotNil(store.lastErrorMessage, "the user should be told their data couldn't be read")
+
+        // ... and the unreadable bytes were preserved in a timestamped backup, not destroyed.
+        let directory = url.deletingLastPathComponent()
+        let backups = try FileManager.default
+            .contentsOfDirectory(atPath: directory.path)
+            .filter { $0.contains("corrupt") }
+        XCTAssertEqual(backups.count, 1, "the corrupt file must be quarantined exactly once")
+    }
+
+    func testAttentionEventAddsInboxItem() async {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        let runtime = store.runtime(for: session)
+
+        runtime.consumeOutput("Do you want to proceed?")
+        await drainMainQueue()
+
+        XCTAssertEqual(store.unresolvedInboxItems.count, 1)
+        XCTAssertEqual(store.unresolvedInboxItems.first?.kind, .needsInput)
+        XCTAssertEqual(store.unresolvedInboxItems.first?.sessionID, session.id)
+    }
+
+    func testSelectingSessionResolvesItsInboxItems() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        store.recordInboxItem(.blocked, message: "boom", for: session.id)
+        XCTAssertEqual(store.unresolvedInboxItems.count, 1)
+
+        store.selectSession(session)
+
+        XCTAssertTrue(store.unresolvedInboxItems.isEmpty, "viewing a session clears its Inbox items")
+    }
+
+    func testClosingSessionRemovesItsInboxItems() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        store.recordInboxItem(.blocked, message: "boom", for: session.id)
+
+        store.closeSession(session)
+
+        XCTAssertTrue(store.inboxItems.isEmpty)
+    }
+
+    func testImmediateCloseSaveIsNotOverwrittenByPendingActivityPersist() async throws {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let url = temporaryPersistenceURL()
+        let store = makeStore(sessions: [session], persistenceURL: url)
+
+        store.ingestSupervisionEvent(.needsPermission("Allow Bash?"), for: session.id)
+        store.closeSession(session)
+
+        try await Task.sleep(nanoseconds: 500_000_000)
+        let data = try Data(contentsOf: url)
+        let restored = try JSONDecoder().decode(Workspace.self, from: data)
+        XCTAssertFalse(
+            restored.sessions.contains { $0.id == session.id },
+            "a delayed activity persist must not resurrect a session after close"
+        )
+    }
+
+    func testPerSessionCostCapPausesAndInterruptsTheSession() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        UserDefaults.standard.set(0.10, forKey: CostCapSettings.perSessionCapKey)
+        defer { UserDefaults.standard.removeObject(forKey: CostCapSettings.perSessionCapKey) }
+
+        store.applyCostSummary(CostSummary(costUSD: 0.25), for: session.id)
+
+        XCTAssertEqual(store.workspace.sessions[0].status, .paused, "crossing the cap must pause the agent")
+        XCTAssertGreaterThan(store.workspace.sessions[0].unreadCount, 0)
+        XCTAssertEqual(store.sessionCosts[session.id]?.costUSD, 0.25)
+    }
+
+    func testCostUnderCapDoesNotPause() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        UserDefaults.standard.set(1.00, forKey: CostCapSettings.perSessionCapKey)
+        defer { UserDefaults.standard.removeObject(forKey: CostCapSettings.perSessionCapKey) }
+
+        store.applyCostSummary(CostSummary(costUSD: 0.25), for: session.id)
+
+        XCTAssertEqual(store.workspace.sessions[0].status, .running)
+    }
+
+    func testCostCapOfZeroIsDisabled() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+        UserDefaults.standard.removeObject(forKey: CostCapSettings.perSessionCapKey)
+
+        store.applyCostSummary(CostSummary(costUSD: 999), for: session.id)
+
+        XCTAssertEqual(store.workspace.sessions[0].status, .running, "a 0/unset cap never pauses")
     }
 
     private func makeStore(

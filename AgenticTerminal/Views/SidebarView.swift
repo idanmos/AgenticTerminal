@@ -4,6 +4,20 @@ struct SidebarView: View {
     @Environment(WorkspaceStore.self) private var store
     @State private var sessionToRename: TerminalSession?
     @State private var draftName = ""
+    @State private var searchText = ""
+
+    /// Sessions filtered by the sidebar search field (title, agent type, working-directory name, or
+    /// the latest prompt) - the at-a-glance triage that matters once you're running many agents.
+    private var filteredSessions: [TerminalSession] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return store.workspace.sessions }
+        return store.workspace.sessions.filter { session in
+            session.title.lowercased().contains(query)
+                || session.profile.rawValue.lowercased().contains(query)
+                || session.cwd.lastPathComponent.lowercased().contains(query)
+                || (session.lastNotification?.lowercased().contains(query) ?? false)
+        }
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -18,7 +32,12 @@ struct SidebarView: View {
             }
 
             Section("Sessions") {
-                ForEach(store.workspace.sessions) { session in
+                if filteredSessions.isEmpty {
+                    Text(searchText.isEmpty ? "No sessions yet." : "No sessions match \u{201C}\(searchText)\u{201D}.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(filteredSessions) { session in
                     SessionRow(session: session)
                         .tag(session.id)
                         .contextMenu {
@@ -34,6 +53,10 @@ struct SidebarView: View {
 
                             Button("Start") {
                                 store.markRunning(session)
+                            }
+
+                            Button("Review Changes…") {
+                                store.sessionToReview = session
                             }
 
                             Button("Duplicate") {
@@ -84,6 +107,7 @@ struct SidebarView: View {
                 }
             }
         }
+        .searchable(text: $searchText, placement: .sidebar, prompt: "Filter sessions")
         .toolbar {
             Button {
                 store.jumpToNextWaitingSession()
@@ -201,6 +225,13 @@ private struct SessionRow: View {
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
                 }
+
+                if let cost = store.sessionCosts[session.id], cost.costUSD > 0 {
+                    Label(cost.costUSD.formatted(.currency(code: "USD").precision(.fractionLength(2))),
+                          systemImage: "dollarsign.circle")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                }
             }
 
             Spacer()
@@ -231,6 +262,8 @@ private struct SessionRow: View {
             return .orange
         case .blocked:
             return .yellow
+        case .paused:
+            return .purple
         case .failed:
             return .red
         case .exited:

@@ -82,6 +82,7 @@ extension SessionStatus {
         case .running: return .green
         case .needsInput: return .orange
         case .blocked: return .yellow
+        case .paused: return .purple
         case .failed: return .red
         case .exited: return .secondary
         }

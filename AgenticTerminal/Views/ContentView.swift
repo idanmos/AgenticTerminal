@@ -6,6 +6,7 @@ struct ContentView: View {
     @AppStorage(RemoteControlSettings.enabledKey) private var isRemoteControlEnabled = true
     @State private var isCommandPalettePresented = false
     @State private var isStatsPresented = false
+    @State private var isInboxPresented = false
     @State private var remoteControlServer = RemoteControlServer()
 
     var body: some View {
@@ -25,6 +26,16 @@ struct ContentView: View {
                 onClose: { isStatsPresented = false }
             )
         }
+        .sheet(isPresented: $isInboxPresented) {
+            InboxView(onClose: { isInboxPresented = false })
+                .environment(store)
+        }
+        .sheet(item: Binding(
+            get: { store.sessionToReview },
+            set: { store.sessionToReview = $0 }
+        )) { session in
+            DiffReviewView(session: session, onClose: { store.sessionToReview = nil })
+        }
         .sheet(isPresented: Binding(
             get: { remoteControlServer.pendingPairing != nil },
             set: { presented in if !presented { remoteControlServer.cancelPendingPairing() } }
@@ -39,6 +50,7 @@ struct ContentView: View {
             RemoteControlSettings.registerDefaults()
             remoteControlServer.configure(store: store)
             updateRemoteControlServer()
+            HookSupervisor.shared.start(store: store)
         }
         .onChange(of: isRemoteControlEnabled) { _, _ in
             updateRemoteControlServer()
@@ -80,6 +92,13 @@ struct ContentView: View {
             } label: {
                 Label("Command Palette", systemImage: "command")
             }
+
+            Button {
+                isInboxPresented = true
+            } label: {
+                Label("Attention Inbox", systemImage: store.unresolvedInboxItems.isEmpty ? "tray" : "tray.full.fill")
+            }
+            .help(store.unresolvedInboxItems.isEmpty ? "Attention Inbox" : "\(store.unresolvedInboxItems.count) waiting on you")
 
             Button {
                 isStatsPresented = true

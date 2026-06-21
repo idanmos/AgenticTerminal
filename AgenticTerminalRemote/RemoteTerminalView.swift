@@ -16,12 +16,12 @@ struct RemoteTerminalView: UIViewRepresentable {
         terminal.terminalDelegate = context.coordinator
         context.coordinator.terminal = terminal
 
-        // Route this session's streamed output into the terminal. onOutput is invoked on the main
-        // actor by the client, so feeding the view here is safe.
-        client.onOutput = { [weak terminal] incomingSessionID, data in
-            guard incomingSessionID == sessionID, let terminal else { return }
-            terminal.feed(byteArray: ArraySlice(data))
-        }
+        // Route this session's streamed output into the terminal. The handler is invoked on the main
+        // actor by the client, so feeding the view here is safe. Keyed per session, so other live
+        // terminals (iPad split view) keep their own handlers.
+        client.setOutputHandler({ [weak terminal] data in
+            terminal?.feed(byteArray: ArraySlice(data))
+        }, for: sessionID)
         return terminal
     }
 

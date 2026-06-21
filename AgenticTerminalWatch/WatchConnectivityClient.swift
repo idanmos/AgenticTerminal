@@ -34,7 +34,12 @@ final class WatchConnectivityClient: NSObject, ObservableObject {
     func send(_ command: RemoteCommand) {
         guard let data = try? encoder.encode(command) else { return }
         if WCSession.default.isReachable {
-            WCSession.default.sendMessage(["command": data], replyHandler: nil, errorHandler: nil)
+            // Reachability can flip between the check and the call, so always provide an error
+            // handler that falls back to a queued transferUserInfo - otherwise an Approve/Deny/
+            // Interrupt could be silently dropped after the UI already played a success haptic.
+            WCSession.default.sendMessage(["command": data], replyHandler: nil) { _ in
+                WCSession.default.transferUserInfo(["command": data])
+            }
         } else {
             WCSession.default.transferUserInfo(["command": data])
         }
