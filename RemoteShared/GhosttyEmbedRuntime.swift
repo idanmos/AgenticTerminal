@@ -128,12 +128,20 @@ final class GhosttySurfaceRenderer {
     private weak var hostObject: AnyObject?
     nonisolated(unsafe) private var surface: ghostty_surface_t?
     private let fontSize: Float
+    private let forwardsOutputGeneratedInput: Bool
     private let inputHandler: (Data) -> Void
     private var lastPixelSize: (width: UInt32, height: UInt32)?
+    private var isProcessingOutput = false
 
-    init(hostObject: AnyObject, fontSize: Float = 12, inputHandler: @escaping (Data) -> Void) {
+    init(
+        hostObject: AnyObject,
+        fontSize: Float = 12,
+        forwardsOutputGeneratedInput: Bool = true,
+        inputHandler: @escaping (Data) -> Void
+    ) {
         self.hostObject = hostObject
         self.fontSize = fontSize
+        self.forwardsOutputGeneratedInput = forwardsOutputGeneratedInput
         self.inputHandler = inputHandler
         createSurfaceIfNeeded()
     }
@@ -157,10 +165,19 @@ final class GhosttySurfaceRenderer {
         guard !data.isEmpty else { return }
         createSurfaceIfNeeded()
         guard let surface else { return }
+        isProcessingOutput = true
+        defer { isProcessingOutput = false }
         data.withUnsafeBytes { buffer in
             guard let baseAddress = buffer.baseAddress else { return }
             ghostty_surface_process_output(surface, baseAddress.assumingMemoryBound(to: CChar.self), UInt(data.count))
         }
+        ghostty_surface_render_now(surface)
+    }
+
+    func setFocus(_ focused: Bool) {
+        createSurfaceIfNeeded()
+        guard let surface else { return }
+        ghostty_surface_set_focus(surface, focused)
         ghostty_surface_render_now(surface)
     }
 
@@ -180,8 +197,111 @@ final class GhosttySurfaceRenderer {
 
     func sendText(_ text: String) {
         guard !text.isEmpty else { return }
-        let data = Data(text.utf8)
-        inputHandler(data)
+        createSurfaceIfNeeded()
+        guard let surface else { return }
+        text.withCString { pointer in
+            ghostty_surface_text(surface, pointer, UInt(text.utf8.count))
+        }
+        ghostty_surface_render_now(surface)
+    }
+
+    func sendCommittedText(_ text: String) {
+        guard !text.isEmpty else { return }
+        createSurfaceIfNeeded()
+        guard let surface else { return }
+        text.withCString { pointer in
+            ghostty_surface_text_input(surface, pointer, UInt(text.utf8.count))
+        }
+        ghostty_surface_render_now(surface)
+    }
+
+    func readSelection() -> String? {
+        createSurfaceIfNeeded()
+        guard let surface, ghostty_surface_has_selection(surface) else { return nil }
+        var text = ghostty_text_s()
+        guard ghostty_surface_read_selection(surface, &text) else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        guard let rawText = text.text, text.text_len > 0 else { return nil }
+        let data = Data(bytes: rawText, count: Int(text.text_len))
+        return String(data: data, encoding: .utf8)
+    }
+
+    @discardableResult
+    func clearSelection() -> Bool {
+        createSurfaceIfNeeded()
+        guard let surface else { return false }
+        let cleared = ghostty_surface_clear_selection(surface)
+        ghostty_surface_render_now(surface)
+        return cleared
+    }
+
+    @discardableResult
+    func sendKey(keyCode: UInt32, text: String?, unshiftedCodepoint: UInt32, mods: GhosttyInputModifiers, isRepeat: Bool) -> Bool {
+        createSurfaceIfNeeded()
+        guard let surface else { return false }
+        var key = ghostty_input_key_s()
+        key.action = isRepeat ? GHOSTTY_ACTION_REPEAT : GHOSTTY_ACTION_PRESS
+        key.mods = mods.ghosttyValue
+        key.consumed_mods = consumedMods(from: mods).ghosttyValue
+        key.keycode = keyCode
+        key.unshifted_codepoint = unshiftedCodepoint
+        key.composing = false
+
+        let handled: Bool
+        if let text, !text.isEmpty {
+            handled = text.withCString { pointer in
+                key.text = pointer
+                return ghostty_surface_key(surface, key)
+            }
+        } else {
+            key.text = nil
+            handled = ghostty_surface_key(surface, key)
+        }
+        ghostty_surface_render_now(surface)
+        return handled
+    }
+
+    func sendKeyUp(keyCode: UInt32, mods: GhosttyInputModifiers) {
+        createSurfaceIfNeeded()
+        guard let surface else { return }
+        var key = ghostty_input_key_s()
+        key.action = GHOSTTY_ACTION_RELEASE
+        key.mods = mods.ghosttyValue
+        key.consumed_mods = GHOSTTY_MODS_NONE
+        key.keycode = keyCode
+        key.text = nil
+        key.unshifted_codepoint = 0
+        key.composing = false
+        _ = ghostty_surface_key(surface, key)
+        ghostty_surface_render_now(surface)
+    }
+
+    func mouseMoved(x: CGFloat, y: CGFloat, mods: GhosttyInputModifiers) {
+        createSurfaceIfNeeded()
+        guard let surface else { return }
+        ghostty_surface_mouse_pos(surface, Double(x), Double(y), mods.ghosttyValue)
+        ghostty_surface_render_now(surface)
+    }
+
+    @discardableResult
+    func mouseButton(_ button: GhosttyMouseButton, pressed: Bool, mods: GhosttyInputModifiers) -> Bool {
+        createSurfaceIfNeeded()
+        guard let surface else { return false }
+        let handled = ghostty_surface_mouse_button(
+            surface,
+            pressed ? GHOSTTY_MOUSE_PRESS : GHOSTTY_MOUSE_RELEASE,
+            button.ghosttyValue,
+            mods.ghosttyValue
+        )
+        ghostty_surface_render_now(surface)
+        return handled
+    }
+
+    func mouseScrolled(deltaX: CGFloat, deltaY: CGFloat) {
+        createSurfaceIfNeeded()
+        guard let surface else { return }
+        ghostty_surface_mouse_scroll(surface, Double(deltaX), Double(deltaY), 0)
+        ghostty_surface_render_now(surface)
     }
 
     private func createSurfaceIfNeeded() {
@@ -197,6 +317,7 @@ final class GhosttySurfaceRenderer {
         config.io_write_cb = { userdata, buffer, length in
             guard let userdata, let buffer, length > 0 else { return }
             let renderer = Unmanaged<GhosttySurfaceRenderer>.fromOpaque(userdata).takeUnretainedValue()
+            guard renderer.forwardsOutputGeneratedInput || !renderer.isProcessingOutput else { return }
             renderer.inputHandler(Data(bytes: buffer, count: Int(length)))
         }
         config.io_write_userdata = Unmanaged.passUnretained(self).toOpaque()
@@ -218,6 +339,13 @@ final class GhosttySurfaceRenderer {
         surface = ghostty_surface_new(app, &config)
     }
 
+    private func consumedMods(from mods: GhosttyInputModifiers) -> GhosttyInputModifiers {
+        var consumed: GhosttyInputModifiers = []
+        if mods.contains(.shift) { consumed.insert(.shift) }
+        if mods.contains(.alt) { consumed.insert(.alt) }
+        return consumed
+    }
+
     private func currentScale(for hostObject: AnyObject) -> CGFloat {
         #if os(macOS)
         if let view = hostObject as? NSView {
@@ -229,6 +357,38 @@ final class GhosttySurfaceRenderer {
         }
         #endif
         return 2
+    }
+}
+
+struct GhosttyInputModifiers: OptionSet {
+    let rawValue: UInt32
+
+    static let shift = GhosttyInputModifiers(rawValue: GHOSTTY_MODS_SHIFT.rawValue)
+    static let control = GhosttyInputModifiers(rawValue: GHOSTTY_MODS_CTRL.rawValue)
+    static let alt = GhosttyInputModifiers(rawValue: GHOSTTY_MODS_ALT.rawValue)
+    static let command = GhosttyInputModifiers(rawValue: GHOSTTY_MODS_SUPER.rawValue)
+    static let caps = GhosttyInputModifiers(rawValue: GHOSTTY_MODS_CAPS.rawValue)
+    static let numeric = GhosttyInputModifiers(rawValue: GHOSTTY_MODS_NUM.rawValue)
+
+    var ghosttyValue: ghostty_input_mods_e {
+        ghostty_input_mods_e(rawValue: rawValue)
+    }
+}
+
+enum GhosttyMouseButton {
+    case left
+    case right
+    case middle
+
+    var ghosttyValue: ghostty_input_mouse_button_e {
+        switch self {
+        case .left:
+            return GHOSTTY_MOUSE_LEFT
+        case .right:
+            return GHOSTTY_MOUSE_RIGHT
+        case .middle:
+            return GHOSTTY_MOUSE_MIDDLE
+        }
     }
 }
 #endif

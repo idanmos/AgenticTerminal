@@ -29,6 +29,8 @@ final class TerminalContainerView: NSView {
     private var rawObserverToken: UUID?
     private var currentRuntimeID: TerminalRuntime.ID?
     private var renderer: GhosttySurfaceRenderer?
+    private var trackingArea: NSTrackingArea?
+    private var pendingLeftMouseRelease = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -88,18 +90,90 @@ final class TerminalContainerView: NSView {
 
     override func layout() {
         super.layout()
+        updateTrackingAreas()
         updateRendererSize()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let newTrackingArea = NSTrackingArea(
+            rect: bounds,
+            options: [.activeInKeyWindow, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
+            owner: self
+        )
+        addTrackingArea(newTrackingArea)
+        trackingArea = newTrackingArea
     }
 
     override var acceptsFirstResponder: Bool { true }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func becomeFirstResponder() -> Bool {
-        true
+        renderer?.setFocus(true)
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        renderer?.setFocus(false)
+        return true
     }
 
     override func mouseDown(with event: NSEvent) {
         focusTerminal()
-        super.mouseDown(with: event)
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+        pendingLeftMouseRelease = true
+        _ = renderer?.mouseButton(.left, pressed: true, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard pendingLeftMouseRelease else { return }
+        pendingLeftMouseRelease = false
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+        _ = renderer?.mouseButton(.left, pressed: false, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+        _ = renderer?.mouseButton(.right, pressed: true, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+        _ = renderer?.mouseButton(.right, pressed: false, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func otherMouseDown(with event: NSEvent) {
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+        _ = renderer?.mouseButton(.middle, pressed: true, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func otherMouseUp(with event: NSEvent) {
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+        _ = renderer?.mouseButton(.middle, pressed: false, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = ghosttyPoint(from: event)
+        renderer?.mouseMoved(x: point.x, y: point.y, mods: ghosttyModifiers(from: event.modifierFlags))
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        renderer?.mouseScrolled(deltaX: event.scrollingDeltaX, deltaY: event.scrollingDeltaY)
     }
 
     private func focusTerminal() {
@@ -108,29 +182,108 @@ final class TerminalContainerView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
-        guard let input = terminalInput(from: event) else {
-            super.keyDown(with: event)
+        if handlesLocalShortcut(event) {
             return
         }
-        runtime?.write(input)
+        guard let renderer else {
+            sendFallbackInput(for: event)
+            return
+        }
+        let handled = renderer.sendKey(
+            keyCode: UInt32(event.keyCode),
+            text: terminalText(from: event),
+            unshiftedCodepoint: unshiftedCodepoint(from: event),
+            mods: ghosttyModifiers(from: event.modifierFlags),
+            isRepeat: event.isARepeat
+        )
+        guard !handled else {
+            return
+        }
+        sendFallbackInput(for: event)
     }
 
-    func paste(_ sender: Any?) {
-        guard let string = NSPasteboard.general.string(forType: .string) else { return }
-        runtime?.write(string)
+    override func keyUp(with event: NSEvent) {
+        renderer?.sendKeyUp(keyCode: UInt32(event.keyCode), mods: ghosttyModifiers(from: event.modifierFlags))
     }
 
-    private func updateRendererSize() {
-        guard bounds.width > 0, bounds.height > 0 else { return }
-        let scale = window?.backingScaleFactor ?? layer?.contentsScale ?? NSScreen.main?.backingScaleFactor ?? 2
-        let pixelWidth = UInt32(max(1, (bounds.width * scale).rounded(.toNearestOrAwayFromZero)))
-        let pixelHeight = UInt32(max(1, (bounds.height * scale).rounded(.toNearestOrAwayFromZero)))
-        if let gridSize = renderer?.setPixelSize(width: pixelWidth, height: pixelHeight, scale: scale) {
-            runtime?.resize(cols: gridSize.cols, rows: gridSize.rows)
+    @objc func copy(_ sender: Any?) {
+        guard let selection = renderer?.readSelection(), !selection.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(selection, forType: .string)
+    }
+
+    func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        switch item.action {
+        case #selector(copy(_:)):
+            return renderer?.readSelection()?.isEmpty == false
+        case #selector(paste(_:)):
+            return NSPasteboard.general.canReadItem(withDataConformingToTypes: [NSPasteboard.PasteboardType.string.rawValue])
+        default:
+            return true
         }
     }
 
-    private func terminalInput(from event: NSEvent) -> String? {
+    @objc func paste(_ sender: Any?) {
+        guard let string = NSPasteboard.general.string(forType: .string) else { return }
+        renderer?.sendText(string)
+    }
+
+    private func handlesLocalShortcut(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command),
+              let characters = event.charactersIgnoringModifiers?.lowercased()
+        else {
+            return false
+        }
+
+        switch characters {
+        case "c":
+            copy(nil)
+            return true
+        case "v":
+            paste(nil)
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func terminalText(from event: NSEvent) -> String? {
+        let modifierFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if modifierFlags.contains(.command) {
+            return nil
+        }
+        if let characters = event.characters, !characters.isEmpty {
+            return characters
+        }
+        if let fallback = event.charactersIgnoringModifiers, !fallback.isEmpty {
+            return fallback
+        }
+        return nil
+    }
+
+    private func unshiftedCodepoint(from event: NSEvent) -> UInt32 {
+        guard let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first else { return 0 }
+        return scalar.value
+    }
+
+    private func ghosttyModifiers(from flags: NSEvent.ModifierFlags) -> GhosttyInputModifiers {
+        let normalized = flags.intersection(.deviceIndependentFlagsMask)
+        var result: GhosttyInputModifiers = []
+        if normalized.contains(.shift) { result.insert(.shift) }
+        if normalized.contains(.control) { result.insert(.control) }
+        if normalized.contains(.option) { result.insert(.alt) }
+        if normalized.contains(.command) { result.insert(.command) }
+        if normalized.contains(.capsLock) { result.insert(.caps) }
+        if normalized.contains(.numericPad) { result.insert(.numeric) }
+        return result
+    }
+
+    private func ghosttyPoint(from event: NSEvent) -> CGPoint {
+        let point = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: point.x, y: bounds.height - point.y)
+    }
+
+    private func fallbackTerminalInput(from event: NSEvent) -> String? {
         switch event.keyCode {
         case 36:
             return "\r"
@@ -152,6 +305,25 @@ final class TerminalContainerView: NSView {
             return event.characters
         }
     }
+
+    private func sendFallbackInput(for event: NSEvent) {
+        guard let input = fallbackTerminalInput(from: event) else {
+            super.keyDown(with: event)
+            return
+        }
+        runtime?.write(input)
+    }
+
+    private func updateRendererSize() {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let scale = window?.backingScaleFactor ?? layer?.contentsScale ?? NSScreen.main?.backingScaleFactor ?? 2
+        let pixelWidth = UInt32(max(1, (bounds.width * scale).rounded(.toNearestOrAwayFromZero)))
+        let pixelHeight = UInt32(max(1, (bounds.height * scale).rounded(.toNearestOrAwayFromZero)))
+        if let gridSize = renderer?.setPixelSize(width: pixelWidth, height: pixelHeight, scale: scale) {
+            runtime?.resize(cols: gridSize.cols, rows: gridSize.rows)
+        }
+    }
+
 }
 
 final class PTYProcess: @unchecked Sendable {

@@ -107,7 +107,8 @@ final class GhosttyRemoteTerminalUIView: UIView, UIKeyInput {
     }
 
     func insertText(_ text: String) {
-        delegate?.terminalView(self, didProduceInput: text)
+        ensureRenderer()
+        renderer?.sendCommittedText(text)
     }
 
     func deleteBackward() {
@@ -142,6 +143,39 @@ final class GhosttyRemoteTerminalUIView: UIView, UIKeyInput {
         super.touchesBegan(touches, with: event)
     }
 
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        ensureRenderer()
+        var handledAll = true
+        for press in presses {
+            guard let key = press.key else {
+                handledAll = false
+                continue
+            }
+            if handleLocalShortcut(key) {
+                continue
+            }
+            let handled = renderer?.sendKey(
+                keyCode: UInt32(key.keyCode.rawValue),
+                text: key.characters.isEmpty ? nil : key.characters,
+                unshiftedCodepoint: key.charactersIgnoringModifiers.unicodeScalars.first?.value ?? 0,
+                mods: ghosttyModifiers(from: key.modifierFlags),
+                isRepeat: false
+            ) ?? false
+            handledAll = handledAll && handled
+        }
+        if !handledAll {
+            super.pressesBegan(presses, with: event)
+        }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        ensureRenderer()
+        for press in presses {
+            guard let key = press.key else { continue }
+            renderer?.sendKeyUp(keyCode: UInt32(key.keyCode.rawValue), mods: ghosttyModifiers(from: key.modifierFlags))
+        }
+    }
+
     private func configure() {
         backgroundColor = .black
         isOpaque = true
@@ -150,9 +184,9 @@ final class GhosttyRemoteTerminalUIView: UIView, UIKeyInput {
 
     private func ensureRenderer() {
         guard renderer == nil else { return }
-        renderer = GhosttySurfaceRenderer(hostObject: self, fontSize: 10) { _ in
-            // The iPhone surface is a mirror. Ghostty responses generated while rendering replayed
-            // bytes must not be sent to the Mac PTY as user input.
+        renderer = GhosttySurfaceRenderer(hostObject: self, fontSize: 10, forwardsOutputGeneratedInput: false) { [weak self] data in
+            guard let self, let text = String(data: data, encoding: .utf8), !text.isEmpty else { return }
+            delegate?.terminalView(self, didProduceInput: text)
         }
     }
 
@@ -167,5 +201,29 @@ final class GhosttyRemoteTerminalUIView: UIView, UIKeyInput {
             lastGridSize = gridSize
             delegate?.terminalView(self, didResizeToCols: gridSize.cols, rows: gridSize.rows)
         }
+    }
+
+    private func handleLocalShortcut(_ key: UIKey) -> Bool {
+        guard key.modifierFlags.contains(.command) else { return false }
+        switch key.charactersIgnoringModifiers.lowercased() {
+        case "v":
+            if let text = UIPasteboard.general.string, !text.isEmpty {
+                renderer?.sendText(text)
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func ghosttyModifiers(from flags: UIKeyModifierFlags) -> GhosttyInputModifiers {
+        var result: GhosttyInputModifiers = []
+        if flags.contains(.shift) { result.insert(.shift) }
+        if flags.contains(.control) { result.insert(.control) }
+        if flags.contains(.alternate) { result.insert(.alt) }
+        if flags.contains(.command) { result.insert(.command) }
+        if flags.contains(.alphaShift) { result.insert(.caps) }
+        if flags.contains(.numericPad) { result.insert(.numeric) }
+        return result
     }
 }
