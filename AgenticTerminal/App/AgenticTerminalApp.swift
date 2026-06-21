@@ -54,6 +54,12 @@ struct AgenticTerminalApp: App {
                 }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
 
+                Button("Jump to Most Recent Unread") {
+                    store.jumpToMostRecentUnreadSession()
+                }
+                .keyboardShortcut("u", modifiers: [.command, .option])
+                .disabled(store.mostRecentUnreadSession == nil)
+
                 Button("Stop All Agents") {
                     store.interruptAllActiveSessions()
                 }
@@ -71,6 +77,17 @@ struct AgenticTerminalApp: App {
                     }
                     .keyboardShortcut(".", modifiers: [.control])
                     .disabled(!selectedSession.isActive)
+
+                    Button("Mark \(selectedSession.title) Unread") {
+                        store.markSessionUnread(selectedSession)
+                    }
+                    .keyboardShortcut("u", modifiers: [.command, .control])
+
+                    Button("Mark \(selectedSession.title) Handled") {
+                        store.markSessionHandled(selectedSession)
+                    }
+                    .keyboardShortcut("u", modifiers: [.command, .control, .shift])
+                    .disabled(!selectedSession.needsAttention)
                 }
             }
         }

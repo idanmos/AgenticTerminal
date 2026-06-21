@@ -150,10 +150,61 @@ final class ModelsTests: XCTestCase {
         let clean = WorkspaceMetadata(gitRoot: nil, branch: "main", isDirty: false, listeningPorts: [])
         let dirtyWithPorts = WorkspaceMetadata(gitRoot: nil, branch: "feature/login", isDirty: true, listeningPorts: [3000, 8080])
         let portsOnly = WorkspaceMetadata(gitRoot: nil, branch: nil, isDirty: false, listeningPorts: [5173])
+        let prWithChecks = WorkspaceMetadata(
+            gitRoot: nil,
+            branch: "feature/login",
+            isDirty: false,
+            listeningPorts: [3000],
+            pullRequestNumber: 42,
+            checkSummary: "checks passing"
+        )
 
         XCTAssertEqual(clean.summary, "main")
         XCTAssertEqual(dirtyWithPorts.summary, "feature/login * · :3000 :8080")
         XCTAssertEqual(portsOnly.summary, ":5173")
+        XCTAssertEqual(prWithChecks.summary, "feature/login · #42 · checks passing · :3000")
+    }
+
+    func testPullRequestMetadataParsingSummarizesChecks() {
+        let passing = GitWorkspaceInspector.parsePullRequestMetadata("""
+        {"number":42,"statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"SUCCESS"}]}
+        """)
+        let failing = GitWorkspaceInspector.parsePullRequestMetadata("""
+        {"number":43,"statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"FAILURE"}]}
+        """)
+        let pending = GitWorkspaceInspector.parsePullRequestMetadata("""
+        {"number":44,"statusCheckRollup":[{"status":"IN_PROGRESS"}]}
+        """)
+
+        XCTAssertEqual(passing, .init(number: 42, checkSummary: "checks passing"))
+        XCTAssertEqual(failing, .init(number: 43, checkSummary: "checks failing"))
+        XCTAssertEqual(pending, .init(number: 44, checkSummary: "checks pending"))
+        XCTAssertNil(GitWorkspaceInspector.parsePullRequestMetadata("{}"))
+    }
+
+    func testProjectActionConfigFiltersInvalidAndDuplicateActions() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let config = """
+        {
+          "actions": [
+            { "name": "Test", "command": "swift test" },
+            { "name": "Test", "command": "npm test" },
+            { "name": "  ", "command": "echo bad" },
+            { "name": "Lint", "command": " swiftlint ", "workingDirectory": "App" }
+          ]
+        }
+        """
+        try Data(config.utf8).write(to: root.appendingPathComponent("agenticterminal.json"))
+
+        let actions = WorkspaceStore.loadProjectActions(from: root)
+
+        XCTAssertEqual(actions.map(\.name), ["Test", "Lint"])
+        XCTAssertEqual(actions.map(\.command), ["swift test", "swiftlint"])
+        XCTAssertEqual(actions.last?.workingDirectory, "App")
     }
 
     func testAppAppearanceColorSchemeMapping() {

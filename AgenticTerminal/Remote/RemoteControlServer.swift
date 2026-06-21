@@ -6,6 +6,8 @@ import Observation
 @MainActor
 @Observable
 final class RemoteControlServer: NSObject {
+    static let forgetTrustedDeviceNotification = Notification.Name("AgenticTerminalForgetTrustedDevice")
+
     private(set) var isRunning = false
     private(set) var connectedPeerNames: [String] = []
     private(set) var lastErrorMessage: String?

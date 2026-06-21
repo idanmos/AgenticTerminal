@@ -59,6 +59,15 @@ struct SidebarView: View {
                                 store.sessionToReview = session
                             }
 
+                            Button("Mark Unread") {
+                                store.markSessionUnread(session)
+                            }
+
+                            Button("Mark Handled") {
+                                store.markSessionHandled(session)
+                            }
+                            .disabled(!session.needsAttention)
+
                             Button("Duplicate") {
                                 store.duplicateSession(session)
                             }
@@ -98,6 +107,21 @@ struct SidebarView: View {
             Section("Launchers") {
                 ForEach([SessionProfile.terminal, .custom]) { profile in
                     launcherButton(profile)
+                }
+            }
+
+            if !store.projectActions.isEmpty {
+                Section("Project Actions") {
+                    ForEach(store.projectActions) { action in
+                        Button {
+                            store.runProjectAction(action)
+                        } label: {
+                            Label(action.name, systemImage: "play.square")
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .help(action.command)
+                    }
                 }
             }
 

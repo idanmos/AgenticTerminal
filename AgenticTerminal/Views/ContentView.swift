@@ -66,6 +66,10 @@ struct ContentView: View {
                 store.clearAttentionAfterViewUpdate(for: sessionID)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: RemoteControlServer.forgetTrustedDeviceNotification)) { notification in
+            guard let id = notification.object as? String else { return }
+            remoteControlServer.forgetTrustedDevice(id: id)
+        }
         .confirmationDialog(
             "Close this session?",
             isPresented: Binding(

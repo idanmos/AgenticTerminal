@@ -18,6 +18,14 @@ struct CommandPaletteView: View {
         }
     }
 
+    private var filteredProjectActions: [ProjectAction] {
+        guard !query.isEmpty else { return store.projectActions }
+        return store.projectActions.filter {
+            $0.name.localizedCaseInsensitiveContains(query) ||
+            $0.command.localizedCaseInsensitiveContains(query)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -42,6 +50,21 @@ struct CommandPaletteView: View {
                             ) {
                                 store.selectSession(session)
                                 store.layout = .focus
+                                dismiss()
+                            }
+                        }
+                    }
+                }
+
+                if !filteredProjectActions.isEmpty {
+                    Section("Project Actions") {
+                        ForEach(filteredProjectActions) { action in
+                            paletteRow(
+                                title: action.name,
+                                subtitle: action.command,
+                                icon: "play.square"
+                            ) {
+                                store.runProjectAction(action)
                                 dismiss()
                             }
                         }

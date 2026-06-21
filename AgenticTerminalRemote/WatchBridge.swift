@@ -55,15 +55,11 @@ final class WatchBridge: NSObject, ObservableObject {
         } catch {
             Self.log.error("sync: updateApplicationContext threw: \(error.localizedDescription, privacy: .public)")
         }
-        // `updateApplicationContext` is the source of truth for background state, but it is
-        // documented as unreliable iPhone->Watch in the Simulator. When the Watch is reachable,
-        // also push live via `sendMessage` so updates land immediately (and at all, in the sim).
-        if session.isReachable {
-            session.sendMessage(["snapshot": data], replyHandler: nil) { error in
-                Self.log.error("sync: sendMessage failed: \(error.localizedDescription, privacy: .public)")
-            }
-            Self.log.info("sync: sendMessage sent (\(data.count) bytes)")
-        }
+        // `sendMessage` can race with rapid reachability changes and surface WCErrorCodeNotReachable
+        // on WatchConnectivity's internal queues. Queue a user-info transfer instead; the Watch
+        // applies the newest snapshot and this avoids the crash-prone live-message error path.
+        session.transferUserInfo(["snapshot": data])
+        Self.log.info("sync: transferUserInfo queued (\(data.count) bytes)")
     }
 
     /// Forwards a transient status line (the Mac's accepted/error reply) to the Watch as a live
@@ -71,15 +67,17 @@ final class WatchBridge: NSObject, ObservableObject {
     func sendStatus(_ message: String) {
         let session = WCSession.default
         guard session.activationState == .activated, session.isReachable else { return }
-        session.sendMessage(["status": message], replyHandler: nil) { error in
-            Self.log.error("sendStatus failed: \(error.localizedDescription, privacy: .public)")
-        }
+        session.sendMessage(["status": message], replyHandler: nil, errorHandler: Self.logStatusSendFailure)
         Self.log.info("sendStatus sent")
     }
 
     private func forwardToMac(_ data: Data) {
         guard let command = try? decoder.decode(RemoteCommand.self, from: data) else { return }
         client.send(command)
+    }
+
+    nonisolated private static func logStatusSendFailure(_ error: Error) {
+        log.error("sendStatus failed: \(error.localizedDescription, privacy: .public)")
     }
 }
 

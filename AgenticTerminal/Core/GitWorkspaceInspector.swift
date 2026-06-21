@@ -5,11 +5,35 @@ struct WorkspaceMetadata: Hashable, Sendable {
     var branch: String?
     var isDirty: Bool
     var listeningPorts: [Int]
+    var pullRequestNumber: Int?
+    var checkSummary: String?
+
+    init(
+        gitRoot: URL?,
+        branch: String?,
+        isDirty: Bool,
+        listeningPorts: [Int],
+        pullRequestNumber: Int? = nil,
+        checkSummary: String? = nil
+    ) {
+        self.gitRoot = gitRoot
+        self.branch = branch
+        self.isDirty = isDirty
+        self.listeningPorts = listeningPorts
+        self.pullRequestNumber = pullRequestNumber
+        self.checkSummary = checkSummary
+    }
 
     var summary: String? {
         var parts: [String] = []
         if let branch {
             parts.append(isDirty ? "\(branch) *" : branch)
+        }
+        if let pullRequestNumber {
+            parts.append("#\(pullRequestNumber)")
+        }
+        if let checkSummary {
+            parts.append(checkSummary)
         }
         if !listeningPorts.isEmpty {
             parts.append(listeningPorts.map { ":\($0)" }.joined(separator: " "))
@@ -26,12 +50,15 @@ enum GitWorkspaceInspector {
         let dirty = await runGit(["status", "--porcelain"], cwd: cwd)
             .map { !$0.isEmpty } ?? false
         let ports = await listeningPorts(processGroupID: processGroupID)
+        let pr = await pullRequestMetadata(cwd: root.map { $0 } ?? cwd, branch: branch)
 
         return WorkspaceMetadata(
             gitRoot: root,
             branch: branch?.isEmpty == false ? branch : nil,
             isDirty: dirty,
-            listeningPorts: ports
+            listeningPorts: ports,
+            pullRequestNumber: pr?.number,
+            checkSummary: pr?.checkSummary
         )
     }
 
@@ -120,6 +147,62 @@ enum GitWorkspaceInspector {
         return parseListeningPorts(output ?? "")
     }
 
+    struct PullRequestMetadata: Equatable {
+        let number: Int
+        let checkSummary: String?
+    }
+
+    private static func pullRequestMetadata(cwd: URL, branch: String?) async -> PullRequestMetadata? {
+        guard let branch, !branch.isEmpty else { return nil }
+        guard let output = try? await runCommand(
+            executable: "/usr/bin/env",
+            arguments: [
+                "gh", "pr", "view", branch,
+                "--json", "number,statusCheckRollup"
+            ],
+            cwd: cwd
+        ) else {
+            return nil
+        }
+        return parsePullRequestMetadata(output)
+    }
+
+    static func parsePullRequestMetadata(_ output: String) -> PullRequestMetadata? {
+        guard let data = output.data(using: .utf8),
+              let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let number = raw["number"] as? Int else {
+            return nil
+        }
+
+        let checks = raw["statusCheckRollup"] as? [[String: Any]] ?? []
+        let conclusionValues = checks.compactMap { check -> String? in
+            if let conclusion = check["conclusion"] as? String, !conclusion.isEmpty {
+                return conclusion.lowercased()
+            }
+            if let state = check["state"] as? String, !state.isEmpty {
+                return state.lowercased()
+            }
+            if let status = check["status"] as? String, !status.isEmpty {
+                return status.lowercased()
+            }
+            return nil
+        }
+
+        let checkSummary: String?
+        if checks.isEmpty {
+            checkSummary = nil
+        } else if conclusionValues.contains(where: { $0 == "failure" || $0 == "failed" || $0 == "error" || $0 == "timed_out" || $0 == "cancelled" }) {
+            checkSummary = "checks failing"
+        } else if conclusionValues.contains(where: { $0 == "pending" || $0 == "queued" || $0 == "in_progress" || $0 == "expected" }) {
+            checkSummary = "checks pending"
+        } else if conclusionValues.count == checks.count {
+            checkSummary = "checks passing"
+        } else {
+            checkSummary = "checks pending"
+        }
+        return PullRequestMetadata(number: number, checkSummary: checkSummary)
+    }
+
     private static func parseListeningPorts(_ output: String) -> [Int] {
         let ports = output
             .split(separator: "\n")
@@ -135,10 +218,16 @@ enum GitWorkspaceInspector {
 
     @discardableResult
     private static func runGitThrowing(_ arguments: [String], cwd: URL) async throws -> String {
+        try await runCommand(executable: "/usr/bin/git", arguments: ["-C", cwd.path] + arguments, cwd: cwd)
+    }
+
+    @discardableResult
+    private static func runCommand(executable: String, arguments: [String], cwd: URL) async throws -> String {
         try await Task.detached(priority: .utility) {
             let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            process.arguments = ["-C", cwd.path] + arguments
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+            process.currentDirectoryURL = cwd
 
             let outputPipe = Pipe()
             let errorPipe = Pipe()

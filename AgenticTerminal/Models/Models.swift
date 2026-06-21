@@ -61,6 +61,31 @@ struct Workspace: Identifiable, Hashable, Codable {
     )
 }
 
+struct ProjectAction: Identifiable, Hashable, Codable {
+    var id: String { name }
+    var name: String
+    var command: String
+    var workingDirectory: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case name
+        case command
+        case workingDirectory
+    }
+
+    var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var trimmedCommand: String {
+        command.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+struct ProjectActionConfig: Codable, Hashable {
+    var actions: [ProjectAction]
+}
+
 struct TerminalSession: Identifiable, Hashable, Codable {
     let id: UUID
     var title: String

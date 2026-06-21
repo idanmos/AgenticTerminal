@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -11,6 +12,7 @@ struct SettingsView: View {
     @State private var trustedDevices: [(id: String, name: String)] = []
     @AppStorage(CostCapSettings.perSessionCapKey) private var perSessionCapUSD = 0.0
     @AppStorage(CostCapSettings.fleetCapKey) private var fleetCapUSD = 0.0
+    private static let notifyCommand = #"printf '\033]777;%s\a' "Agent needs attention""#
 
     private var appearanceBinding: Binding<String> {
         Binding(
@@ -128,6 +130,28 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Open Notifications") {
+                HStack {
+                    Text("Shell command")
+                    Spacer()
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(Self.notifyCommand, forType: .string)
+                    }
+                    .buttonStyle(.borderless)
+                }
+
+                Text(Self.notifyCommand)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .lineLimit(2)
+
+                Text("Any local script can print this OSC sequence to a managed terminal to create the same Inbox, sidebar, notification, Watch, and remote attention signal as a hook event.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Section("Trusted Devices") {
                 if trustedDevices.isEmpty {
                     Text("No paired devices yet. Open the iPhone app and enter the code shown when it connects.")
@@ -154,6 +178,7 @@ struct SettingsView: View {
 
     /// Forgetting a device removes its remembered key, so it must pair with a fresh code next time.
     private func forget(_ id: String) {
+        NotificationCenter.default.post(name: RemoteControlServer.forgetTrustedDeviceNotification, object: id)
         trustStore.forget(id)
         trustedDevices = trustStore.trustedDevices
     }

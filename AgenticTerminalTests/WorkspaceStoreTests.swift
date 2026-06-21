@@ -299,6 +299,52 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertNil(store.workspace.sessions[1].lastNotification)
     }
 
+    func testJumpToMostRecentUnreadSessionUsesLatestActivity() {
+        let old = TerminalSession(
+            title: "Old",
+            cwd: URL(fileURLWithPath: NSTemporaryDirectory()),
+            profile: .terminal,
+            status: .blocked,
+            lastActivityAt: Date(timeIntervalSince1970: 10),
+            unreadCount: 1,
+            lastNotification: "Old"
+        )
+        let recent = TerminalSession(
+            title: "Recent",
+            cwd: URL(fileURLWithPath: NSTemporaryDirectory()),
+            profile: .terminal,
+            status: .needsInput,
+            lastActivityAt: Date(timeIntervalSince1970: 20),
+            unreadCount: 1,
+            lastNotification: "Recent"
+        )
+        let store = makeStore(sessions: [old, recent])
+        store.layout = .grid
+
+        store.jumpToMostRecentUnreadSession()
+
+        XCTAssertEqual(store.selectedSessionID, recent.id)
+        XCTAssertEqual(store.layout, .focus)
+        XCTAssertEqual(store.workspace.sessions[1].unreadCount, 0)
+    }
+
+    func testMarkSessionUnreadCreatesInboxItemAndMarkHandledClearsIt() {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [session])
+
+        store.markSessionUnread(session, message: "Review this")
+
+        XCTAssertEqual(store.workspace.sessions[0].unreadCount, 1)
+        XCTAssertEqual(store.workspace.sessions[0].lastNotification, "Review this")
+        XCTAssertEqual(store.unresolvedInboxItems.count, 1)
+
+        store.markSessionHandled(store.workspace.sessions[0])
+
+        XCTAssertEqual(store.workspace.sessions[0].unreadCount, 0)
+        XCTAssertNil(store.workspace.sessions[0].lastNotification)
+        XCTAssertTrue(store.unresolvedInboxItems.isEmpty)
+    }
+
     func testUpdatePersistsAndReloadsWorkspace() {
         let session = makeSession(title: "Before", profile: .terminal, status: .ready)
         let url = temporaryPersistenceURL()

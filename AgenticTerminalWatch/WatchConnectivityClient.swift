@@ -37,9 +37,11 @@ final class WatchConnectivityClient: NSObject, ObservableObject {
             // Reachability can flip between the check and the call, so always provide an error
             // handler that falls back to a queued transferUserInfo - otherwise an Approve/Deny/
             // Interrupt could be silently dropped after the UI already played a success haptic.
-            WCSession.default.sendMessage(["command": data], replyHandler: nil) { _ in
-                WCSession.default.transferUserInfo(["command": data])
-            }
+            WCSession.default.sendMessage(
+                ["command": data],
+                replyHandler: nil,
+                errorHandler: Self.queueCommandForLater(data)
+            )
         } else {
             WCSession.default.transferUserInfo(["command": data])
         }
@@ -69,6 +71,12 @@ final class WatchConnectivityClient: NSObject, ObservableObject {
             workspaceName: snapshot.name
         ).save()
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    nonisolated private static func queueCommandForLater(_ data: Data) -> (Error) -> Void {
+        { _ in
+            WCSession.default.transferUserInfo(["command": data])
+        }
     }
 }
 
@@ -119,5 +127,14 @@ extension WatchConnectivityClient: WCSessionDelegate {
         } else {
             Self.log.notice("didReceiveMessage: unknown payload")
         }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let data = userInfo["snapshot"] as? Data else {
+            Self.log.notice("didReceiveUserInfo: no snapshot key")
+            return
+        }
+        Self.log.info("didReceiveUserInfo: snapshot \(data.count) bytes")
+        Task { @MainActor in apply(data, source: "didReceiveUserInfo") }
     }
 }

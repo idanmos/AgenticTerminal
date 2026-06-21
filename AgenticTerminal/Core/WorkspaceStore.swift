@@ -10,6 +10,7 @@ final class WorkspaceStore {
     var layout: WorkspaceLayout = .focus
     var lastErrorMessage: String?
     var sessionMetadata: [TerminalSession.ID: WorkspaceMetadata] = [:]
+    var projectActions: [ProjectAction] = []
     /// Per-session local cost/token totals, computed from each agent's transcript JSONL.
     var sessionCosts: [TerminalSession.ID: CostSummary] = [:]
     /// Cross-session attention Inbox: every moment needing a human, newest last. Capped.
@@ -65,6 +66,7 @@ final class WorkspaceStore {
                 + "\(recoveredBackupURL.lastPathComponent). Starting from a fresh workspace."
         }
         workspace.sessions.forEach { refreshMetadata(for: $0) }
+        refreshProjectActions()
     }
 
     var canReopenClosedSession: Bool { !recentlyClosed.isEmpty }
@@ -94,6 +96,12 @@ final class WorkspaceStore {
 
     var waitingSessions: [TerminalSession] {
         workspace.sessions.filter(\.needsAttention)
+    }
+
+    var mostRecentUnreadSession: TerminalSession? {
+        waitingSessions.max {
+            ($0.lastActivityAt ?? .distantPast) < ($1.lastActivityAt ?? .distantPast)
+        }
     }
 
     func clearAttentionAfterViewUpdate(for sessionID: TerminalSession.ID) {
@@ -255,6 +263,37 @@ final class WorkspaceStore {
         persist()
     }
 
+    func refreshProjectActions() {
+        projectActions = Self.loadProjectActions(from: workspace.rootPath)
+    }
+
+    func runProjectAction(_ action: ProjectAction) {
+        let name = action.trimmedName
+        let command = action.trimmedCommand
+        guard !name.isEmpty, !command.isEmpty else {
+            lastErrorMessage = "Project action must have a name and command."
+            return
+        }
+
+        let cwd = Self.resolveActionWorkingDirectory(action.workingDirectory, root: workspace.rootPath)
+        let session = TerminalSession(
+            title: name,
+            cwd: cwd,
+            profile: .custom,
+            status: .running,
+            customCommand: command
+        )
+        workspace.sessions.append(session)
+        let runtime = makeRuntime(for: session)
+        runtimes[session.id] = runtime
+        runtime.startIfNeeded()
+        selectedSessionID = session.id
+        layout = .focus
+        lastErrorMessage = nil
+        persist()
+        refreshMetadata(for: session)
+    }
+
     func closeSession(_ session: TerminalSession) {
         let sessionID = session.id
 
@@ -371,6 +410,29 @@ final class WorkspaceStore {
         guard let session = waitingSessions.first else { return }
         selectedSessionID = session.id
         layout = .focus
+        clearAttention(for: session.id)
+    }
+
+    func jumpToMostRecentUnreadSession() {
+        guard let session = mostRecentUnreadSession else { return }
+        selectedSessionID = session.id
+        layout = .focus
+        clearAttention(for: session.id)
+    }
+
+    func markSessionUnread(_ session: TerminalSession, message: String? = nil) {
+        guard let index = workspace.sessions.firstIndex(where: { $0.id == session.id }) else { return }
+        let notification = message?.trimmingCharacters(in: .whitespacesAndNewlines)
+        workspace.sessions[index].unreadCount = max(workspace.sessions[index].unreadCount, 1)
+        workspace.sessions[index].lastNotification = notification?.isEmpty == false
+            ? notification
+            : (workspace.sessions[index].lastNotification ?? "Marked for review.")
+        workspace.sessions[index].lastActivityAt = Date()
+        recordInboxItem(.needsInput, message: workspace.sessions[index].lastNotification ?? "Marked for review.", for: session.id)
+        schedulePersist()
+    }
+
+    func markSessionHandled(_ session: TerminalSession) {
         clearAttention(for: session.id)
     }
 
@@ -652,6 +714,30 @@ final class WorkspaceStore {
         )
         let data = try JSONEncoder().encode(workspace)
         try data.write(to: url, options: .atomic)
+    }
+
+    nonisolated static func loadProjectActions(from root: URL) -> [ProjectAction] {
+        let url = root.appendingPathComponent("agenticterminal.json")
+        guard let data = try? Data(contentsOf: url),
+              let config = try? JSONDecoder().decode(ProjectActionConfig.self, from: data) else {
+            return []
+        }
+        var seen: Set<String> = []
+        return config.actions.compactMap { action in
+            let name = action.trimmedName
+            let command = action.trimmedCommand
+            guard !name.isEmpty, !command.isEmpty, !seen.contains(name) else { return nil }
+            seen.insert(name)
+            return ProjectAction(name: name, command: command, workingDirectory: action.workingDirectory)
+        }
+    }
+
+    nonisolated static func resolveActionWorkingDirectory(_ value: String?, root: URL) -> URL {
+        guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+            return root
+        }
+        let url = URL(fileURLWithPath: value, relativeTo: root).standardizedFileURL
+        return url.path.hasPrefix("/") ? url : root.appendingPathComponent(value).standardizedFileURL
     }
 
     /// The result of attempting to restore the persisted workspace, separating "nothing saved yet"
