@@ -30,7 +30,11 @@ enum HTTPRequestParser {
             headers[name] = value
         }
 
-        let contentLength = Int(headers["content-length"] ?? "0") ?? 0
+        guard let contentLength = Int(headers["content-length"] ?? "0"),
+              contentLength >= 0,
+              contentLength <= 512 * 1024 else {
+            return nil
+        }
         let bodyStart = headerEnd.upperBound
         let available = buffer.distance(from: bodyStart, to: buffer.endIndex)
         guard available >= contentLength else { return nil } // body not fully received yet

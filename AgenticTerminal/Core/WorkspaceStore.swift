@@ -174,11 +174,19 @@ final class WorkspaceStore {
 
     /// Entry point for every close affordance. Routes a busy session through a confirmation
     /// prompt (unless suppressed); idle sessions close immediately.
-    func requestCloseSession(_ session: TerminalSession) {
+    @discardableResult
+    func requestCloseSession(_ session: TerminalSession, bypassConfirmation: Bool = false) -> Bool {
+        guard workspace.sessions.contains(where: { $0.id == session.id }) else { return false }
+        if bypassConfirmation {
+            closeSession(session)
+            return true
+        }
         if confirmsBusyClose && session.isActive {
             pendingCloseConfirmation = session
+            return false
         } else {
             closeSession(session)
+            return true
         }
     }
 
@@ -273,19 +281,11 @@ final class WorkspaceStore {
         costTasks.removeValue(forKey: sessionID)?.cancel()
         inboxItems.removeAll { $0.sessionID == sessionID }
 
-        // Kill the child process and write the workspace to disk off the critical path:
-        // signalling the PTY and the atomic file write must never block the UI.
-        let snapshot = workspace
-        let url = persistenceURL
-        Task.detached(priority: .utility) { [weak self] in
+        // Persist synchronously like the other user actions so the closed-session state is durable
+        // immediately, then kill the child process off the critical path.
+        persist()
+        Task.detached(priority: .utility) {
             await runtime?.terminate()
-            do {
-                try WorkspaceStore.writeWorkspace(snapshot, to: url)
-            } catch {
-                await MainActor.run {
-                    self?.lastErrorMessage = "Could not save workspace: \(error.localizedDescription)"
-                }
-            }
         }
     }
 
@@ -612,6 +612,7 @@ final class WorkspaceStore {
     }
 
     private func persist() {
+        persistTask?.cancel()
         do {
             try Self.writeWorkspace(workspace, to: persistenceURL)
         } catch {

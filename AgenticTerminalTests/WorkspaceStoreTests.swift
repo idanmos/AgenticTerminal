@@ -59,10 +59,24 @@ final class WorkspaceStoreTests: XCTestCase {
         let store = makeStore(sessions: [busy])
         store.confirmsBusyClose = true
 
-        store.requestCloseSession(busy)
+        let didClose = store.requestCloseSession(busy)
 
+        XCTAssertFalse(didClose)
         XCTAssertEqual(store.pendingCloseConfirmation?.id, busy.id)
         XCTAssertEqual(store.workspace.sessions.map(\.id), [busy.id], "Session must not close until confirmed")
+    }
+
+    func testRequestCloseBusySessionCanBypassConfirmationForRemoteApprovedClose() {
+        let busy = makeSession(title: "Claude Code", profile: .claudeCode, status: .running)
+        let store = makeStore(sessions: [busy])
+        store.confirmsBusyClose = true
+
+        let didClose = store.requestCloseSession(busy, bypassConfirmation: true)
+
+        XCTAssertTrue(didClose)
+        XCTAssertNil(store.pendingCloseConfirmation)
+        XCTAssertTrue(store.workspace.sessions.isEmpty)
+        XCTAssertEqual(store.recentlyClosed.last?.id, busy.id)
     }
 
     func testRequestCloseIdleSessionClosesImmediately() {
@@ -70,8 +84,9 @@ final class WorkspaceStoreTests: XCTestCase {
         let store = makeStore(sessions: [idle])
         store.confirmsBusyClose = true
 
-        store.requestCloseSession(idle)
+        let didClose = store.requestCloseSession(idle)
 
+        XCTAssertTrue(didClose)
         XCTAssertNil(store.pendingCloseConfirmation)
         XCTAssertTrue(store.workspace.sessions.isEmpty)
     }
@@ -421,6 +436,23 @@ final class WorkspaceStoreTests: XCTestCase {
         store.closeSession(session)
 
         XCTAssertTrue(store.inboxItems.isEmpty)
+    }
+
+    func testImmediateCloseSaveIsNotOverwrittenByPendingActivityPersist() async throws {
+        let session = makeSession(title: "Agent", profile: .claudeCode, status: .running)
+        let url = temporaryPersistenceURL()
+        let store = makeStore(sessions: [session], persistenceURL: url)
+
+        store.ingestSupervisionEvent(.needsPermission("Allow Bash?"), for: session.id)
+        store.closeSession(session)
+
+        try await Task.sleep(nanoseconds: 500_000_000)
+        let data = try Data(contentsOf: url)
+        let restored = try JSONDecoder().decode(Workspace.self, from: data)
+        XCTAssertFalse(
+            restored.sessions.contains { $0.id == session.id },
+            "a delayed activity persist must not resurrect a session after close"
+        )
     }
 
     func testPerSessionCostCapPausesAndInterruptsTheSession() {

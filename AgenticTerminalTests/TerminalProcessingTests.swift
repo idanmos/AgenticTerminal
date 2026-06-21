@@ -393,6 +393,14 @@ final class TerminalProcessingTests: XCTestCase {
         XCTAssertNil(HTTPRequestParser.parse(Data("POST / HTTP/1.1\r\n".utf8)))
     }
 
+    func testHTTPParserRejectsInvalidContentLength() {
+        let negative = Data("POST /hook HTTP/1.1\r\nContent-Length: -1\r\n\r\nx".utf8)
+        let oversized = Data("POST /hook HTTP/1.1\r\nContent-Length: 999999\r\n\r\nx".utf8)
+
+        XCTAssertNil(HTTPRequestParser.parse(negative))
+        XCTAssertNil(HTTPRequestParser.parse(oversized))
+    }
+
     // MARK: - Promoted hook events (tool spans + prompt)
 
     func testHookInterpreterPromotesToolEvents() {

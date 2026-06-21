@@ -137,7 +137,15 @@ final class RemoteControlServer: NSObject {
     /// Trusted devices that may reconnect without a code. Surfaced in Settings for management.
     var trustedDevices: [(id: String, name: String)] { trustStore.trustedDevices }
 
-    func forgetTrustedDevice(id: String) { trustStore.forget(id) }
+    func forgetTrustedDevice(id: String) {
+        trustStore.forget(id)
+        for (peer, deviceID) in peerDeviceIDs where deviceID == id {
+            unsubscribeOutput(for: peer)
+            peerKeys[peer] = nil
+            authorizedPeers.remove(peer)
+            pendingPeers[peer] = nil
+        }
+    }
 
     // MARK: - Pairing handshake
 
@@ -317,9 +325,13 @@ final class RemoteControlServer: NSObject {
                 send(.error("Close \(session.title) from the Mac to confirm."), to: [peerID])
                 return
             }
-            store.requestCloseSession(session)
-            send(.accepted("Closed \(session.title)."), to: [peerID])
-            broadcastSnapshot()
+            let didClose = store.requestCloseSession(session, bypassConfirmation: true)
+            if didClose {
+                send(.accepted("Closed \(session.title)."), to: [peerID])
+                broadcastSnapshot()
+            } else {
+                send(.error("Could not close \(session.title)."), to: [peerID])
+            }
 
         case .reopenLastClosed:
             _ = store.reopenLastClosedSession()
