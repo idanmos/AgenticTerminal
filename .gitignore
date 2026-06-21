@@ -13,6 +13,9 @@ xcuserdata/
 *.dSYM.zip
 *.dSYM
 
-# Swift Package Manager (keep Package.resolved for reproducible builds)
+# Swift Package Manager
 .build/
 .swiftpm/xcode/package.xcworkspace/xcuserdata/
+
+# Large local renderer binary. Recreate with Scripts/fetch_ghosttykit.sh.
+Vendor/GhosttyKit.xcframework/

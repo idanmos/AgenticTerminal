@@ -79,6 +79,17 @@ final class TerminalRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.scrollback, "✅done")
     }
 
+    func testRawObserverCanSkipExistingReplay() {
+        let runtime = TerminalRuntime(session: makeSession())
+        runtime.ingest(Array("before".utf8))
+        var observed: [[UInt8]] = []
+
+        _ = runtime.addRawObserver(replayExisting: false) { observed.append($0) }
+        runtime.ingest(Array("after".utf8))
+
+        XCTAssertEqual(observed, [Array("after".utf8)])
+    }
+
     func testUpdateAndTerminateWithoutStartedProcess() {
         let runtime = TerminalRuntime(session: makeSession(title: "Before"))
         let updated = makeSession(title: "After")

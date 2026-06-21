@@ -144,6 +144,8 @@ enum RemoteCommand: Codable, Hashable {
     case reopenLastClosed
     case sendInput(sessionID: UUID, text: String)
     case rename(sessionID: UUID, title: String)
+    /// Resize the Mac PTY to match the remote terminal grid.
+    case resizeTerminal(sessionID: UUID, cols: Int, rows: Int)
     /// Start streaming a session's raw terminal output to this client (for the live mirror).
     case subscribeOutput(sessionID: UUID)
     /// Stop streaming a session's output.
@@ -154,8 +156,10 @@ enum RemoteEvent: Codable, Hashable {
     case snapshot(RemoteWorkspaceSnapshot)
     case error(String)
     case accepted(String)
-    /// Raw terminal bytes for a subscribed session. The first chunk after subscribing is the
-    /// full scrollback replay; subsequent chunks are live increments. `Data` is base64 in JSON.
+    /// Reset the remote terminal emulator before replaying retained bytes for a subscribed session.
+    case resetOutput(sessionID: UUID)
+    /// Raw terminal bytes for a subscribed session. Replay is preceded by `.resetOutput`; later
+    /// chunks are live increments. `Data` is base64 in JSON.
     case output(sessionID: UUID, data: Data)
 }
 

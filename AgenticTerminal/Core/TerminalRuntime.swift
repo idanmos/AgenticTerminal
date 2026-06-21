@@ -19,7 +19,7 @@ final class TerminalRuntime: ObservableObject, Identifiable {
     var onActivity: ((TerminalRuntimeEvent) -> Void)?
 
     private(set) var scrollback = ""
-    /// Raw, un-sanitized PTY bytes retained so a (re)attaching SwiftTerm view can replay the
+    /// Raw, un-sanitized PTY bytes retained so a (re)attaching terminal renderer can replay the
     /// full VT/ANSI stream and reconstruct the on-screen state.
     private(set) var rawScrollback: [UInt8] = []
     private(set) var session: TerminalSession
@@ -101,12 +101,12 @@ final class TerminalRuntime: ObservableObject, Identifiable {
         observers.removeValue(forKey: token)
     }
 
-    /// Registers a renderer (SwiftTerm) for raw PTY bytes. The current scrollback is replayed
-    /// immediately so a freshly attached view reconstructs the terminal state.
-    func addRawObserver(_ observer: @escaping RawObserver) -> UUID {
+    /// Registers a terminal renderer for raw PTY bytes. By default the current scrollback is
+    /// replayed immediately so a freshly attached view reconstructs the terminal state.
+    func addRawObserver(replayExisting: Bool = true, _ observer: @escaping RawObserver) -> UUID {
         let token = UUID()
         rawObservers[token] = observer
-        if !rawScrollback.isEmpty {
+        if replayExisting, !rawScrollback.isEmpty {
             observer(rawScrollback)
         }
         return token
@@ -121,7 +121,7 @@ final class TerminalRuntime: ObservableObject, Identifiable {
     func ingest(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
 
-        // The raw path is byte-accurate and is what SwiftTerm renders, so it always gets the full
+        // The raw path is byte-accurate and is what the terminal renderer consumes, so it always gets the full
         // chunk verbatim.
         rawScrollback.append(contentsOf: bytes)
         trimRawScrollbackIfNeeded()

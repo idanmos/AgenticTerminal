@@ -1,5 +1,4 @@
 import AppKit
-import SwiftTerm
 import SwiftUI
 
 struct EmbeddedTerminalView: NSViewRepresentable {
@@ -21,45 +20,35 @@ struct EmbeddedTerminalView: NSViewRepresentable {
     }
 }
 
-/// Hosts a SwiftTerm `TerminalView` and bridges it to a `TerminalRuntime`:
+/// Hosts a Ghostty surface and bridges it to a `TerminalRuntime`:
 /// raw PTY bytes are fed in for full VT/ANSI rendering, and user keystrokes / resizes
 /// are routed back out to the runtime's PTY.
 @MainActor
-final class TerminalContainerView: NSView, @preconcurrency TerminalViewDelegate {
-    private let terminalView: TerminalView
+final class TerminalContainerView: NSView {
     private weak var runtime: TerminalRuntime?
     private var rawObserverToken: UUID?
     private var currentRuntimeID: TerminalRuntime.ID?
+    private var renderer: GhosttySurfaceRenderer?
 
     override init(frame frameRect: NSRect) {
-        terminalView = TerminalView(frame: frameRect)
         super.init(frame: frameRect)
         configureView()
     }
 
     required init?(coder: NSCoder) {
-        terminalView = TerminalView(frame: .zero)
         super.init(coder: coder)
         configureView()
     }
 
     private func configureView() {
         wantsLayer = true
-        terminalView.translatesAutoresizingMaskIntoConstraints = false
-        terminalView.terminalDelegate = self
-        terminalView.configureNativeColors()
-        addSubview(terminalView)
-        NSLayoutConstraint.activate([
-            terminalView.topAnchor.constraint(equalTo: topAnchor),
-            terminalView.bottomAnchor.constraint(equalTo: bottomAnchor),
-            terminalView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            terminalView.trailingAnchor.constraint(equalTo: trailingAnchor)
-        ])
+        layer?.backgroundColor = NSColor.black.cgColor
     }
 
     func bind(runtime: TerminalRuntime, autoStart: Bool) {
         if currentRuntimeID == runtime.id {
             if autoStart { runtime.startIfNeeded() }
+            updateRendererSize()
             return
         }
 
@@ -69,16 +58,18 @@ final class TerminalContainerView: NSView, @preconcurrency TerminalViewDelegate 
 
         self.runtime = runtime
         currentRuntimeID = runtime.id
-
-        // Reset the emulator (ESC c) before replaying the new session's scrollback.
-        terminalView.feed(text: "\u{1B}c")
+        renderer = GhosttySurfaceRenderer(hostObject: self, fontSize: 12) { [weak self] data in
+            guard let text = String(data: data, encoding: .utf8) else { return }
+            self?.runtime?.write(text)
+        }
 
         rawObserverToken = runtime.addRawObserver { [weak self] bytes in
-            self?.terminalView.feed(byteArray: bytes[...])
+            self?.renderer?.processOutput(Data(bytes))
         }
 
         if autoStart { runtime.startIfNeeded() }
         focusTerminal()
+        updateRendererSize()
     }
 
     func cleanup() {
@@ -86,11 +77,24 @@ final class TerminalContainerView: NSView, @preconcurrency TerminalViewDelegate 
             runtime?.removeRawObserver(rawObserverToken)
             self.rawObserverToken = nil
         }
+        renderer = nil
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         focusTerminal()
+        updateRendererSize()
+    }
+
+    override func layout() {
+        super.layout()
+        updateRendererSize()
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        true
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -100,32 +104,54 @@ final class TerminalContainerView: NSView, @preconcurrency TerminalViewDelegate 
 
     private func focusTerminal() {
         guard window != nil else { return }
-        window?.makeFirstResponder(terminalView)
+        window?.makeFirstResponder(self)
     }
 
-    // MARK: - TerminalViewDelegate
-
-    func send(source: TerminalView, data: ArraySlice<UInt8>) {
-        runtime?.write(String(decoding: data, as: UTF8.self))
+    override func keyDown(with event: NSEvent) {
+        guard let input = terminalInput(from: event) else {
+            super.keyDown(with: event)
+            return
+        }
+        runtime?.write(input)
     }
 
-    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
-        runtime?.resize(cols: newCols, rows: newRows)
+    func paste(_ sender: Any?) {
+        guard let string = NSPasteboard.general.string(forType: .string) else { return }
+        runtime?.write(string)
     }
 
-    func setTerminalTitle(source: TerminalView, title: String) {}
-
-    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-
-    func scrolled(source: TerminalView, position: Double) {}
-
-    func clipboardCopy(source: TerminalView, content: Data) {
-        guard let string = String(data: content, encoding: .utf8) else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
+    private func updateRendererSize() {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let scale = window?.backingScaleFactor ?? layer?.contentsScale ?? NSScreen.main?.backingScaleFactor ?? 2
+        let pixelWidth = UInt32(max(1, (bounds.width * scale).rounded(.toNearestOrAwayFromZero)))
+        let pixelHeight = UInt32(max(1, (bounds.height * scale).rounded(.toNearestOrAwayFromZero)))
+        if let gridSize = renderer?.setPixelSize(width: pixelWidth, height: pixelHeight, scale: scale) {
+            runtime?.resize(cols: gridSize.cols, rows: gridSize.rows)
+        }
     }
 
-    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
+    private func terminalInput(from event: NSEvent) -> String? {
+        switch event.keyCode {
+        case 36:
+            return "\r"
+        case 48:
+            return "\t"
+        case 51:
+            return "\u{7F}"
+        case 53:
+            return "\u{1B}"
+        case 123:
+            return "\u{1B}[D"
+        case 124:
+            return "\u{1B}[C"
+        case 125:
+            return "\u{1B}[B"
+        case 126:
+            return "\u{1B}[A"
+        default:
+            return event.characters
+        }
+    }
 }
 
 final class PTYProcess: @unchecked Sendable {

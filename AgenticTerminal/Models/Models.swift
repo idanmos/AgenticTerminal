@@ -254,7 +254,7 @@ enum SessionProfile: String, CaseIterable, Identifiable, Hashable, Codable {
     }
 
     var environment: [String: String] {
-        // Every profile runs in a full VT/ANSI terminal (SwiftTerm), so agents get a real,
+        // Every profile runs in a full VT/ANSI terminal, so agents get a real,
         // color-capable TTY just like the shell - no more `TERM=dumb` escape suppression.
         [
             "TERM_PROGRAM": "AgenticTerminal",

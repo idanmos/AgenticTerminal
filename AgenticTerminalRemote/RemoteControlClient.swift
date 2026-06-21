@@ -195,13 +195,18 @@ final class RemoteControlClient: NSObject, ObservableObject {
 
     // MARK: - Live output
 
+    enum TerminalFeed {
+        case reset
+        case bytes(Data)
+    }
+
     /// Per-session live-output handlers. Keyed by session id so several terminals (e.g. an iPad
     /// split view) each receive only their own session's bytes, instead of a single shared closure
     /// that the most-recent terminal would clobber and a disappearing one would nil out.
-    private var outputHandlers: [UUID: (Data) -> Void] = [:]
+    private var outputHandlers: [UUID: (TerminalFeed) -> Void] = [:]
 
     /// Registers the live-output handler for a session's terminal view.
-    func setOutputHandler(_ handler: @escaping (Data) -> Void, for sessionID: UUID) {
+    func setOutputHandler(_ handler: @escaping (TerminalFeed) -> Void, for sessionID: UUID) {
         outputHandlers[sessionID] = handler
     }
 
@@ -218,6 +223,10 @@ final class RemoteControlClient: NSObject, ObservableObject {
     /// Stop mirroring a session's output.
     func unsubscribeOutput(sessionID: UUID) {
         send(.unsubscribeOutput(sessionID: sessionID))
+    }
+
+    func resizeTerminal(sessionID: UUID, cols: Int, rows: Int) {
+        send(.resizeTerminal(sessionID: sessionID, cols: cols, rows: rows))
     }
 
     // MARK: - Transport
@@ -339,8 +348,10 @@ extension RemoteControlClient: MCSessionDelegate {
                         lastMessage = message
                     case .accepted(let message):
                         lastMessage = message
+                    case .resetOutput(let sessionID):
+                        outputHandlers[sessionID]?(.reset)
                     case .output(let sessionID, let data):
-                        outputHandlers[sessionID]?(data)
+                        outputHandlers[sessionID]?(.bytes(data))
                     }
                 } catch {
                     lastMessage = "Could not read Mac update."

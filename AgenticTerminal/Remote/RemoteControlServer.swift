@@ -368,6 +368,15 @@ final class RemoteControlServer: NSObject {
             send(.accepted("Renamed to \(trimmed)."), to: [peerID])
             broadcastSnapshot()
 
+        case .resizeTerminal(let sessionID, let cols, let rows):
+            guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
+                send(.error("Session not found."), to: [peerID])
+                return
+            }
+            let normalizedCols = min(max(cols, 20), 500)
+            let normalizedRows = min(max(rows, 5), 200)
+            store.runtime(for: session).resize(cols: normalizedCols, rows: normalizedRows)
+
         case .subscribeOutput(let sessionID):
             subscribeOutput(sessionID: sessionID, for: peerID)
 
@@ -377,8 +386,7 @@ final class RemoteControlServer: NSObject {
     }
 
     /// Attaches a raw-output observer for the requested session and streams bytes to this peer.
-    /// `addRawObserver` replays the current scrollback immediately, so the phone reconstructs the
-    /// full screen before live increments arrive.
+    /// The phone gets an explicit reset marker before retained raw bytes, then live increments.
     private func subscribeOutput(sessionID: UUID, for peerID: MCPeerID) {
         guard let store, let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
             send(.error("Session not found."), to: [peerID])
@@ -387,13 +395,17 @@ final class RemoteControlServer: NSObject {
         unsubscribeOutput(for: peerID)
 
         let runtime = store.runtime(for: session)
-        let token = runtime.addRawObserver { [weak self] bytes in
+        let token = runtime.addRawObserver(replayExisting: false) { [weak self] bytes in
             let data = Data(bytes)
             Task { @MainActor in
                 self?.send(.output(sessionID: sessionID, data: data), to: [peerID])
             }
         }
         outputSubscriptions[peerID] = (sessionID, token)
+        send(.resetOutput(sessionID: sessionID), to: [peerID])
+        if !runtime.rawScrollback.isEmpty {
+            send(.output(sessionID: sessionID, data: Data(runtime.rawScrollback)), to: [peerID])
+        }
     }
 
     private func unsubscribeOutput(for peerID: MCPeerID) {
