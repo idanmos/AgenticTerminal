@@ -88,6 +88,7 @@ final class GhosttyEmbedRuntime {
 
     private static func initializeBackendIfNeeded() throws {
         guard !backendInitialized else { return }
+        preparePlatformEnvironment()
         let result = ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv)
         guard result == GHOSTTY_SUCCESS else {
             throw RuntimeError.initFailed(result)
@@ -97,8 +98,26 @@ final class GhosttyEmbedRuntime {
 
     private static func loadDefaultConfig(into config: ghostty_config_t?) {
         guard let config else { return }
+        preparePlatformEnvironment()
+        ensurePlatformConfig()
         ghostty_config_load_default_files(config)
 
+        #if os(iOS)
+        let fallbackConfig = """
+        scrollback-limit = 2000000
+        font-family = Menlo
+        font-size = 10
+        window-padding-balance = false
+        window-padding-x = 0
+        window-padding-y = 0
+        cursor-style = bar
+        cursor-style-blink = true
+        background = #000000
+        foreground = #d6d6d6
+        selection-background = #4a4a4a
+        selection-foreground = #ffffff
+        """
+        #else
         let fallbackConfig = """
         font-family = Menlo
         font-size = 12
@@ -110,16 +129,67 @@ final class GhosttyEmbedRuntime {
         selection-background = #4a4a4a
         selection-foreground = #ffffff
         """
+        #endif
 
+        loadInlineConfig(fallbackConfig, into: config, name: "agentic-ghostty")
+    }
+
+    private static func loadInlineConfig(_ contents: String, into config: ghostty_config_t?, name: String) {
+        guard let config else { return }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("agentic-ghostty-\(ProcessInfo.processInfo.processIdentifier).conf")
+            .appendingPathComponent("\(name)-\(ProcessInfo.processInfo.processIdentifier).conf")
         do {
-            try fallbackConfig.write(to: url, atomically: true, encoding: .utf8)
+            try contents.write(to: url, atomically: true, encoding: .utf8)
             url.path.withCString { ghostty_config_load_file(config, $0) }
             try? FileManager.default.removeItem(at: url)
         } catch {
             try? FileManager.default.removeItem(at: url)
         }
+    }
+
+    private static func preparePlatformEnvironment() {
+        #if os(iOS)
+        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return
+        }
+        try? FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
+        setenv("XDG_CONFIG_HOME", appSupport.path, 1)
+        setenv("HOME", appSupport.path, 0)
+        setenv("LANG", "en_US.UTF-8", 0)
+        #endif
+    }
+
+    private static func ensurePlatformConfig() {
+        #if os(iOS)
+        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return
+        }
+        let configDirectory = appSupport.appendingPathComponent("ghostty", isDirectory: true)
+        let configFile = configDirectory.appendingPathComponent("config")
+        guard !FileManager.default.fileExists(atPath: configFile.path) else { return }
+
+        let contents = """
+        scrollback-limit = 2000000
+        font-family = Menlo
+        font-size = 10
+        window-padding-balance = false
+        window-padding-x = 0
+        window-padding-y = 0
+        cursor-style = bar
+        cursor-style-blink = true
+        background = #000000
+        foreground = #d6d6d6
+        selection-background = #4a4a4a
+        selection-foreground = #ffffff
+        """
+
+        do {
+            try FileManager.default.createDirectory(at: configDirectory, withIntermediateDirectories: true)
+            try contents.write(to: configFile, atomically: true, encoding: .utf8)
+        } catch {
+            try? FileManager.default.removeItem(at: configFile)
+        }
+        #endif
     }
 }
 

@@ -508,6 +508,13 @@ private struct StatBar: View {
         total > 0 ? Double(count) / Double(total) : 0
     }
 
+    private func barWidth(for availableWidth: CGFloat) -> CGFloat {
+        guard availableWidth.isFinite, availableWidth > 0 else { return 0 }
+        let width = availableWidth * fraction
+        guard width.isFinite, width > 0 else { return count > 0 ? 6 : 0 }
+        return max(width, count > 0 ? 6 : 0)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -522,7 +529,7 @@ private struct StatBar: View {
                     Capsule().fill(tint.opacity(0.15))
                     Capsule()
                         .fill(tint)
-                        .frame(width: max(proxy.size.width * fraction, count > 0 ? 6 : 0))
+                        .frame(width: barWidth(for: proxy.size.width))
                 }
             }
             .frame(height: 8)

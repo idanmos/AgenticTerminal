@@ -46,6 +46,7 @@ final class RemoteControlServer: NSObject {
     /// low-entropy code can't be guessed by brute force over a held-open connection.
     private static let maxPairingAttempts = 3
     private static let pendingPairingTimeout: TimeInterval = 180
+    private static let outputReplayChunkSize = 16_384
 
     private var hostDisplayName: String {
         Host.current().localizedName ?? "Agentic Terminal"
@@ -404,7 +405,16 @@ final class RemoteControlServer: NSObject {
         outputSubscriptions[peerID] = (sessionID, token)
         send(.resetOutput(sessionID: sessionID), to: [peerID])
         if !runtime.rawScrollback.isEmpty {
-            send(.output(sessionID: sessionID, data: Data(runtime.rawScrollback)), to: [peerID])
+            sendOutputReplay(sessionID: sessionID, bytes: runtime.rawScrollback, to: peerID)
+        }
+    }
+
+    private func sendOutputReplay(sessionID: UUID, bytes: [UInt8], to peerID: MCPeerID) {
+        var offset = 0
+        while offset < bytes.count {
+            let end = min(offset + Self.outputReplayChunkSize, bytes.count)
+            send(.output(sessionID: sessionID, data: Data(bytes[offset..<end])), to: [peerID])
+            offset = end
         }
     }
 

@@ -11,6 +11,9 @@ struct RemoteTerminalScreen: View {
             .ignoresSafeArea(edges: .bottom)
             .navigationTitle(session.title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.black, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .onAppear {
                 client.subscribeOutput(sessionID: session.id)
             }

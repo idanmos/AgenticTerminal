@@ -33,6 +33,7 @@ final class WatchBridge: NSObject, ObservableObject {
     /// delivered even when the Watch app is in the background).
     func sync(_ snapshot: RemoteWorkspaceSnapshot?) {
         latestSnapshot = snapshot
+        guard WCSession.isSupported() else { return }
         let session = WCSession.default
         Self.log.info("""
             sync: snapshot=\(snapshot == nil ? "nil" : "present", privacy: .public) \
@@ -43,6 +44,10 @@ final class WatchBridge: NSObject, ObservableObject {
             """)
         guard let snapshot, session.activationState == .activated else {
             Self.log.notice("sync: skipped (no snapshot or session not activated)")
+            return
+        }
+        guard session.isPaired, session.isWatchAppInstalled else {
+            Self.log.notice("sync: skipped (watch app not installed or watch not paired)")
             return
         }
         guard let data = try? encoder.encode(snapshot) else {
@@ -65,8 +70,9 @@ final class WatchBridge: NSObject, ObservableObject {
     /// Forwards a transient status line (the Mac's accepted/error reply) to the Watch as a live
     /// message. Only sent when reachable - stale status has no value once the moment has passed.
     func sendStatus(_ message: String) {
+        guard WCSession.isSupported() else { return }
         let session = WCSession.default
-        guard session.activationState == .activated, session.isReachable else { return }
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled, session.isReachable else { return }
         session.sendMessage(["status": message], replyHandler: nil, errorHandler: Self.logStatusSendFailure)
         Self.log.info("sendStatus sent")
     }

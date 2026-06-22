@@ -70,49 +70,70 @@ struct PairingTrustStore {
 /// scoped by `service`. Uses the data-protection keychain for identical behavior on macOS and iOS.
 private enum PairingKeychain {
     static func read(service: String, account: String) -> Data? {
-        var query = baseQuery(service: service, account: account)
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
-        return item as? Data
+        for useDataProtection in [true, false] {
+            var query = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            var item: CFTypeRef?
+            if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data {
+                return data
+            }
+        }
+        return nil
     }
 
     /// Upserts the secret. Returns false if the Keychain rejected the write.
     @discardableResult
     static func write(_ data: Data, service: String, account: String) -> Bool {
-        let query = baseQuery(service: service, account: account)
-        SecItemDelete(query as CFDictionary)
-        var add = query
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        delete(service: service, account: account)
+
+        for useDataProtection in [true, false] {
+            var add = baseQuery(service: service, account: account, useDataProtection: useDataProtection)
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            if SecItemAdd(add as CFDictionary, nil) == errSecSuccess {
+                return true
+            }
+        }
+
+        return false
     }
 
     static func delete(service: String, account: String) {
-        SecItemDelete(baseQuery(service: service, account: account) as CFDictionary)
+        for useDataProtection in [true, false] {
+            SecItemDelete(baseQuery(service: service, account: account, useDataProtection: useDataProtection) as CFDictionary)
+        }
     }
 
     static func accounts(service: String) -> [String] {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecUseDataProtectionKeychain as String: true,
-            kSecMatchLimit as String: kSecMatchLimitAll,
-            kSecReturnAttributes as String: true,
-        ]
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let items = result as? [[String: Any]] else { return [] }
-        return items.compactMap { $0[kSecAttrAccount as String] as? String }
+        var accounts = Set<String>()
+        for useDataProtection in [true, false] {
+            var query = baseQuery(service: service, account: nil, useDataProtection: useDataProtection)
+            query[kSecMatchLimit as String] = kSecMatchLimitAll
+            query[kSecReturnAttributes as String] = true
+            var result: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+                  let items = result as? [[String: Any]] else { continue }
+            for item in items {
+                if let account = item[kSecAttrAccount as String] as? String {
+                    accounts.insert(account)
+                }
+            }
+        }
+        return accounts.sorted()
     }
 
-    private static func baseQuery(service: String, account: String) -> [String: Any] {
-        [
+    private static func baseQuery(service: String, account: String?, useDataProtection: Bool) -> [String: Any] {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecUseDataProtectionKeychain as String: true,
         ]
+        if let account {
+            query[kSecAttrAccount as String] = account
+        }
+        if useDataProtection {
+            query[kSecUseDataProtectionKeychain as String] = true
+        }
+        return query
     }
 }
