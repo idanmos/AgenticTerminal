@@ -20,24 +20,30 @@ final class RemoteControlServer: NSObject {
     @ObservationIgnored private var peerID: MCPeerID?
     @ObservationIgnored nonisolated(unsafe) private var session: MCSession?
     @ObservationIgnored private var advertiser: MCNearbyServiceAdvertiser?
+    @ObservationIgnored private let lan = LANServerTransport()
     @ObservationIgnored private let encoder = JSONEncoder()
     @ObservationIgnored private let decoder = JSONDecoder()
 
+    /// All connected peers (MultipeerConnectivity + LAN), keyed by their stable `linkID`.
+    @ObservationIgnored private var links: [String: RemoteLink] = [:]
+    /// MultipeerConnectivity links, also tracked by `MCPeerID` so session callbacks can find them.
+    @ObservationIgnored private var mcLinks: [MCPeerID: MCLink] = [:]
+
     /// Verified per-peer keys. Each trusted phone has its own remembered secret, so there is no
-    /// single global key anymore.
-    @ObservationIgnored private var peerKeys: [MCPeerID: SymmetricKey] = [:]
+    /// single global key anymore. Keyed by `linkID`.
+    @ObservationIgnored private var peerKeys: [String: SymmetricKey] = [:]
     /// Peers that have completed pairing (or resumed) and may therefore issue commands. Authorization
     /// is explicit and independent of any settings toggle: encryption + pairing are now mandatory,
-    /// so there is no path by which an unpaired LAN peer can drive the terminal.
-    @ObservationIgnored private var authorizedPeers: Set<MCPeerID> = []
+    /// so there is no path by which an unpaired peer can drive the terminal.
+    @ObservationIgnored private var authorizedPeers: Set<String> = []
     /// In-flight code pairings: the fresh code, salt, and the Mac's one-time ECDH private key,
     /// awaiting the phone's proof.
-    @ObservationIgnored private var pendingPeers: [MCPeerID: PendingPeer] = [:]
+    @ObservationIgnored private var pendingPeers: [String: PendingPeer] = [:]
     /// Device id reported by each connected phone (used to remember it once paired).
-    @ObservationIgnored private var peerDeviceIDs: [MCPeerID: String] = [:]
-    @ObservationIgnored private var peerNames: [MCPeerID: String] = [:]
+    @ObservationIgnored private var peerDeviceIDs: [String: String] = [:]
+    @ObservationIgnored private var peerNames: [String: String] = [:]
     /// Per-peer live-output subscription: which session it is watching and the runtime observer token.
-    @ObservationIgnored private var outputSubscriptions: [MCPeerID: (sessionID: UUID, token: UUID)] = [:]
+    @ObservationIgnored private var outputSubscriptions: [String: (sessionID: UUID, token: UUID)] = [:]
 
     @ObservationIgnored private lazy var macID = PairingIdentity.selfID(role: "mac")
     @ObservationIgnored private let trustStore = PairingTrustStore(role: "mac")
@@ -101,17 +107,32 @@ final class RemoteControlServer: NSObject {
         self.advertiser = advertiser
         advertiser.startAdvertisingPeer()
 
+        startLAN()
+
         isRunning = true
         lastErrorMessage = nil
     }
 
+    /// Cross-platform LAN listener, carrying the same `RemoteFrame` protocol for non-Apple clients
+    /// (Android). The native iOS app keeps using MultipeerConnectivity above.
+    private func startLAN() {
+        lan.onConnect = { [weak self] link in self?.linkConnected(link) }
+        lan.onDisconnect = { [weak self] link in self?.linkDisconnected(link) }
+        lan.onFrame = { [weak self] data, link in self?.receive(data, from: link) }
+        lan.onError = { [weak self] message in self?.lastErrorMessage = message }
+        lan.start(serviceName: hostDisplayName)
+    }
+
     func stop() {
-        for peerID in outputSubscriptions.keys { unsubscribeOutput(for: peerID) }
+        for linkID in outputSubscriptions.keys { unsubscribeOutput(forLinkID: linkID) }
         advertiser?.stopAdvertisingPeer()
         session?.disconnect()
+        lan.stop()
         advertiser = nil
         session = nil
         peerID = nil
+        links.removeAll()
+        mcLinks.removeAll()
         peerKeys.removeAll()
         authorizedPeers.removeAll()
         pendingPeers.removeAll()
@@ -123,16 +144,16 @@ final class RemoteControlServer: NSObject {
     }
 
     func broadcastSnapshot() {
-        send(.snapshot(snapshot()), to: session?.connectedPeers ?? [])
+        send(.snapshot(snapshot()), to: Array(links.values))
     }
 
     /// Dismisses the pairing popup and tells the phone the Mac cancelled. Bound to the popup's
     /// Cancel button.
     func cancelPendingPairing() {
         guard let pending = pendingPairing else { return }
-        if let peer = session?.connectedPeers.first(where: { $0.displayName == pending.peerDisplayName }) {
-            pendingPeers[peer] = nil
-            sendPairing(.failed(reason: "The Mac cancelled pairing."), to: peer)
+        if let link = links.values.first(where: { $0.displayName == pending.peerDisplayName }) {
+            pendingPeers[link.linkID] = nil
+            sendPairing(.failed(reason: "The Mac cancelled pairing."), to: link)
         }
         pendingPairing = nil
     }
@@ -142,48 +163,91 @@ final class RemoteControlServer: NSObject {
 
     func forgetTrustedDevice(id: String) {
         trustStore.forget(id)
-        for (peer, deviceID) in peerDeviceIDs where deviceID == id {
-            unsubscribeOutput(for: peer)
-            peerKeys[peer] = nil
-            authorizedPeers.remove(peer)
-            pendingPeers[peer] = nil
+        for (linkID, deviceID) in peerDeviceIDs where deviceID == id {
+            unsubscribeOutput(forLinkID: linkID)
+            peerKeys[linkID] = nil
+            authorizedPeers.remove(linkID)
+            pendingPeers[linkID] = nil
+        }
+    }
+
+    // MARK: - Link lifecycle (transport-agnostic)
+
+    private func linkConnected(_ link: RemoteLink) {
+        links[link.linkID] = link
+        refreshConnectedPeerNames()
+        // The phone drives pairing by sending `.hello` once connected, so there is nothing to push
+        // here - we wait for the handshake.
+    }
+
+    private func linkDisconnected(_ link: RemoteLink) {
+        cleanUp(linkID: link.linkID)
+        refreshConnectedPeerNames()
+    }
+
+    private func refreshConnectedPeerNames() {
+        connectedPeerNames = links.values
+            .map { peerNames[$0.linkID] ?? $0.displayName }
+            .sorted()
+    }
+
+    /// Decode one inbound frame and dispatch it. Shared by both transports.
+    private func receive(_ data: Data, from link: RemoteLink) {
+        guard let frame = try? decoder.decode(RemoteFrame.self, from: data) else {
+            lastErrorMessage = "Could not read remote frame."
+            return
+        }
+        switch frame {
+        case .pairing(let message):
+            handlePairing(message, from: link)
+        case .data(let body):
+            // Only sealed payloads are accepted; a peer with no verified key has not paired.
+            guard let key = peerKeys[link.linkID], let plaintext = RemoteCrypto.open(body, with: key) else {
+                return
+            }
+            guard let command = try? decoder.decode(RemoteCommand.self, from: plaintext) else {
+                send(.error("Could not read remote command."), to: [link])
+                return
+            }
+            handle(command, from: link)
         }
     }
 
     // MARK: - Pairing handshake
 
-    private func handlePairing(_ message: PairingMessage, from peer: MCPeerID) {
+    private func handlePairing(_ message: PairingMessage, from link: RemoteLink) {
         switch message {
         case .hello(let deviceID, let deviceName):
-            peerDeviceIDs[peer] = deviceID
-            peerNames[peer] = deviceName
+            peerDeviceIDs[link.linkID] = deviceID
+            peerNames[link.linkID] = deviceName
+            refreshConnectedPeerNames()
 
             if let key = trustStore.key(for: deviceID) {
                 // Known device - reuse the remembered key; no code needed.
-                peerKeys[peer] = key
-                authorizedPeers.insert(peer)
-                sendPairing(.resumed(macID: macID), to: peer)
+                peerKeys[link.linkID] = key
+                authorizedPeers.insert(link.linkID)
+                sendPairing(.resumed(macID: macID), to: link)
             } else {
-                beginCodePairing(for: peer, deviceID: deviceID, deviceName: deviceName)
+                beginCodePairing(for: link, deviceID: deviceID, deviceName: deviceName)
             }
 
         case .needsCode:
             // Phone could not resume (e.g. reinstalled). Treat it as new.
-            let deviceID = peerDeviceIDs[peer] ?? UUID().uuidString
-            let deviceName = peerNames[peer] ?? "iPhone"
-            beginCodePairing(for: peer, deviceID: deviceID, deviceName: deviceName)
+            let deviceID = peerDeviceIDs[link.linkID] ?? UUID().uuidString
+            let deviceName = peerNames[link.linkID] ?? "iPhone"
+            beginCodePairing(for: link, deviceID: deviceID, deviceName: deviceName)
 
         case .confirm(let deviceID, let ephemeralPublicKey, let proof):
-            guard var pending = pendingPeers[peer] else {
-                sendPairing(.failed(reason: "Pairing expired. Reconnect to try again."), to: peer)
+            guard var pending = pendingPeers[link.linkID] else {
+                sendPairing(.failed(reason: "Pairing expired. Reconnect to try again."), to: link)
                 return
             }
             // Expire a stale pending pairing so the low-entropy code can't be brute-forced over a
             // held-open connection.
             if Date().timeIntervalSince(pending.createdAt) > Self.pendingPairingTimeout {
-                pendingPeers[peer] = nil
-                clearPendingPairing(for: peer)
-                sendPairing(.failed(reason: "Pairing timed out. Reconnect to try again."), to: peer)
+                pendingPeers[link.linkID] = nil
+                clearPendingPairing(for: link)
+                sendPairing(.failed(reason: "Pairing timed out. Reconnect to try again."), to: link)
                 return
             }
 
@@ -199,24 +263,24 @@ final class RemoteControlServer: NSObject {
             if let sessionKey,
                let opened = RemoteCrypto.open(proof, with: sessionKey),
                opened == RemoteControlProtocol.pairingProof {
-                peerKeys[peer] = sessionKey
-                authorizedPeers.insert(peer)
-                peerDeviceIDs[peer] = deviceID
+                peerKeys[link.linkID] = sessionKey
+                authorizedPeers.insert(link.linkID)
+                peerDeviceIDs[link.linkID] = deviceID
                 trustStore.remember(sessionKey, for: deviceID, name: pending.deviceName)
-                pendingPeers[peer] = nil
-                clearPendingPairing(for: peer)
-                sendPairing(.paired, to: peer)
-                send(.snapshot(snapshot()), to: [peer])
+                pendingPeers[link.linkID] = nil
+                clearPendingPairing(for: link)
+                sendPairing(.paired, to: link)
+                send(.snapshot(snapshot()), to: [link])
             } else {
                 pending.failedAttempts += 1
                 if pending.failedAttempts >= Self.maxPairingAttempts {
-                    pendingPeers[peer] = nil
-                    clearPendingPairing(for: peer)
-                    sendPairing(.failed(reason: "Too many incorrect attempts. Reconnect to try again."), to: peer)
+                    pendingPeers[link.linkID] = nil
+                    clearPendingPairing(for: link)
+                    sendPairing(.failed(reason: "Too many incorrect attempts. Reconnect to try again."), to: link)
                 } else {
-                    pendingPeers[peer] = pending
-                    markPendingPairingFailed(for: peer)
-                    sendPairing(.failed(reason: "Incorrect code. Try again."), to: peer)
+                    pendingPeers[link.linkID] = pending
+                    markPendingPairingFailed(for: link)
+                    sendPairing(.failed(reason: "Incorrect code. Try again."), to: link)
                 }
             }
 
@@ -225,11 +289,11 @@ final class RemoteControlServer: NSObject {
         }
     }
 
-    private func beginCodePairing(for peer: MCPeerID, deviceID: String, deviceName: String) {
+    private func beginCodePairing(for link: RemoteLink, deviceID: String, deviceName: String) {
         let code = RemoteCrypto.randomPairingCode()
         let salt = RemoteCrypto.makePairingSalt()
         let keyPair = RemoteCrypto.makeEphemeralKeyPair()
-        pendingPeers[peer] = PendingPeer(
+        pendingPeers[link.linkID] = PendingPeer(
             deviceID: deviceID,
             deviceName: deviceName,
             code: code,
@@ -237,141 +301,143 @@ final class RemoteControlServer: NSObject {
             ephemeralPrivateKey: keyPair.privateKey,
             createdAt: Date()
         )
-        pendingPairing = PendingPairing(deviceName: deviceName, code: code, peerDisplayName: peer.displayName)
+        pendingPairing = PendingPairing(deviceName: deviceName, code: code, peerDisplayName: link.displayName)
         sendPairing(
             .codeRequired(macID: macID, macName: hostDisplayName, ephemeralPublicKey: keyPair.publicKey, salt: salt),
-            to: peer
+            to: link
         )
     }
 
-    private func clearPendingPairing(for peer: MCPeerID) {
-        if pendingPairing?.peerDisplayName == peer.displayName { pendingPairing = nil }
+    private func clearPendingPairing(for link: RemoteLink) {
+        if pendingPairing?.peerDisplayName == link.displayName { pendingPairing = nil }
     }
 
-    private func markPendingPairingFailed(for peer: MCPeerID) {
-        guard var pending = pendingPairing, pending.peerDisplayName == peer.displayName else { return }
+    private func markPendingPairingFailed(for link: RemoteLink) {
+        guard var pending = pendingPairing, pending.peerDisplayName == link.displayName else { return }
         pending.didFail = true
         pendingPairing = pending
     }
 
-    private func cleanUp(peer: MCPeerID) {
-        unsubscribeOutput(for: peer)
-        peerKeys[peer] = nil
-        authorizedPeers.remove(peer)
-        pendingPeers[peer] = nil
-        peerDeviceIDs[peer] = nil
-        peerNames[peer] = nil
-        clearPendingPairing(for: peer)
+    private func cleanUp(linkID: String) {
+        unsubscribeOutput(forLinkID: linkID)
+        links[linkID] = nil
+        peerKeys[linkID] = nil
+        authorizedPeers.remove(linkID)
+        pendingPeers[linkID] = nil
+        if let pendingName = pendingPairing?.peerDisplayName,
+           pendingName == peerNames[linkID] { pendingPairing = nil }
+        peerDeviceIDs[linkID] = nil
+        peerNames[linkID] = nil
     }
 
-    private func handle(_ command: RemoteCommand, from peerID: MCPeerID) {
+    private func handle(_ command: RemoteCommand, from link: RemoteLink) {
         // Hard gate: only peers that completed the pairing handshake may drive the terminal. This is
         // independent of any settings toggle - there is no unauthenticated command path.
-        guard authorizedPeers.contains(peerID) else { return }
+        guard authorizedPeers.contains(link.linkID) else { return }
 
         guard let store else {
-            send(.error("Mac app is not ready."), to: [peerID])
+            send(.error("Mac app is not ready."), to: [link])
             return
         }
 
         switch command {
         case .requestSnapshot:
-            send(.snapshot(snapshot()), to: [peerID])
+            send(.snapshot(snapshot()), to: [link])
 
         case .launch(let profile):
             guard let sessionProfile = profile.sessionProfile else {
-                send(.error("Unsupported profile."), to: [peerID])
+                send(.error("Unsupported profile."), to: [link])
                 return
             }
             store.addSession(profile: sessionProfile)
-            send(.accepted("Started \(profile.rawValue)."), to: [peerID])
+            send(.accepted("Started \(profile.rawValue)."), to: [link])
             broadcastSnapshot()
 
         case .focus(let sessionID):
             guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-                send(.error("Session not found."), to: [peerID])
+                send(.error("Session not found."), to: [link])
                 return
             }
             store.focusSession(session)
-            send(.accepted("Focused \(session.title)."), to: [peerID])
+            send(.accepted("Focused \(session.title)."), to: [link])
             broadcastSnapshot()
 
         case .interrupt(let sessionID):
             guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-                send(.error("Session not found."), to: [peerID])
+                send(.error("Session not found."), to: [link])
                 return
             }
             store.sendInterrupt(to: session)
-            send(.accepted("Sent interrupt to \(session.title)."), to: [peerID])
+            send(.accepted("Sent interrupt to \(session.title)."), to: [link])
             broadcastSnapshot()
 
         case .interruptAll:
             store.interruptAllActiveSessions()
-            send(.accepted("Stopped all agents."), to: [peerID])
+            send(.accepted("Stopped all agents."), to: [link])
             broadcastSnapshot()
 
         case .duplicate(let sessionID):
             guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-                send(.error("Session not found."), to: [peerID])
+                send(.error("Session not found."), to: [link])
                 return
             }
             store.duplicateSession(session)
-            send(.accepted("Duplicated \(session.title)."), to: [peerID])
+            send(.accepted("Duplicated \(session.title)."), to: [link])
             broadcastSnapshot()
 
         case .close(let sessionID):
             guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-                send(.error("Session not found."), to: [peerID])
+                send(.error("Session not found."), to: [link])
                 return
             }
             if UserDefaults.standard.bool(forKey: RemoteControlSettings.confirmsDestructiveActionsKey), session.isActive {
-                send(.error("Close \(session.title) from the Mac to confirm."), to: [peerID])
+                send(.error("Close \(session.title) from the Mac to confirm."), to: [link])
                 return
             }
             let didClose = store.requestCloseSession(session, bypassConfirmation: true)
             if didClose {
-                send(.accepted("Closed \(session.title)."), to: [peerID])
+                send(.accepted("Closed \(session.title)."), to: [link])
                 broadcastSnapshot()
             } else {
-                send(.error("Could not close \(session.title)."), to: [peerID])
+                send(.error("Could not close \(session.title)."), to: [link])
             }
 
         case .reopenLastClosed:
             _ = store.reopenLastClosedSession()
-            send(.accepted("Reopened the last closed session."), to: [peerID])
+            send(.accepted("Reopened the last closed session."), to: [link])
             broadcastSnapshot()
 
         case .sendInput(let sessionID, let text):
             guard UserDefaults.standard.bool(forKey: RemoteControlSettings.allowTextInputKey) else {
-                send(.error("Remote text input is disabled in Mac settings."), to: [peerID])
+                send(.error("Remote text input is disabled in Mac settings."), to: [link])
                 return
             }
             guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-                send(.error("Session not found."), to: [peerID])
+                send(.error("Session not found."), to: [link])
                 return
             }
             store.runtime(for: session).write(text)
-            send(.accepted("Sent input to \(session.title)."), to: [peerID])
+            send(.accepted("Sent input to \(session.title)."), to: [link])
             broadcastSnapshot()
 
         case .rename(let sessionID, let title):
             guard var session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-                send(.error("Session not found."), to: [peerID])
+                send(.error("Session not found."), to: [link])
                 return
             }
             let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
-                send(.error("Name cannot be empty."), to: [peerID])
+                send(.error("Name cannot be empty."), to: [link])
                 return
             }
             session.title = trimmed
             store.update(session)
-            send(.accepted("Renamed to \(trimmed)."), to: [peerID])
+            send(.accepted("Renamed to \(trimmed)."), to: [link])
             broadcastSnapshot()
 
         case .resizeTerminal(let sessionID, let cols, let rows):
             guard let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-                send(.error("Session not found."), to: [peerID])
+                send(.error("Session not found."), to: [link])
                 return
             }
             let normalizedCols = min(max(cols, 20), 500)
@@ -379,47 +445,49 @@ final class RemoteControlServer: NSObject {
             store.runtime(for: session).resize(cols: normalizedCols, rows: normalizedRows)
 
         case .subscribeOutput(let sessionID):
-            subscribeOutput(sessionID: sessionID, for: peerID)
+            subscribeOutput(sessionID: sessionID, for: link)
 
         case .unsubscribeOutput:
-            unsubscribeOutput(for: peerID)
+            unsubscribeOutput(forLinkID: link.linkID)
         }
     }
 
     /// Attaches a raw-output observer for the requested session and streams bytes to this peer.
     /// The phone gets an explicit reset marker before retained raw bytes, then live increments.
-    private func subscribeOutput(sessionID: UUID, for peerID: MCPeerID) {
+    private func subscribeOutput(sessionID: UUID, for link: RemoteLink) {
         guard let store, let session = store.workspace.sessions.first(where: { $0.id == sessionID }) else {
-            send(.error("Session not found."), to: [peerID])
+            send(.error("Session not found."), to: [link])
             return
         }
-        unsubscribeOutput(for: peerID)
+        unsubscribeOutput(forLinkID: link.linkID)
 
         let runtime = store.runtime(for: session)
+        let linkID = link.linkID
         let token = runtime.addRawObserver(replayExisting: false) { [weak self] bytes in
             let data = Data(bytes)
             Task { @MainActor in
-                self?.send(.output(sessionID: sessionID, data: data), to: [peerID])
+                guard let self, let target = self.links[linkID] else { return }
+                self.send(.output(sessionID: sessionID, data: data), to: [target])
             }
         }
-        outputSubscriptions[peerID] = (sessionID, token)
-        send(.resetOutput(sessionID: sessionID), to: [peerID])
+        outputSubscriptions[link.linkID] = (sessionID, token)
+        send(.resetOutput(sessionID: sessionID), to: [link])
         if !runtime.rawScrollback.isEmpty {
-            sendOutputReplay(sessionID: sessionID, bytes: runtime.rawScrollback, to: peerID)
+            sendOutputReplay(sessionID: sessionID, bytes: runtime.rawScrollback, to: link)
         }
     }
 
-    private func sendOutputReplay(sessionID: UUID, bytes: [UInt8], to peerID: MCPeerID) {
+    private func sendOutputReplay(sessionID: UUID, bytes: [UInt8], to link: RemoteLink) {
         var offset = 0
         while offset < bytes.count {
             let end = min(offset + Self.outputReplayChunkSize, bytes.count)
-            send(.output(sessionID: sessionID, data: Data(bytes[offset..<end])), to: [peerID])
+            send(.output(sessionID: sessionID, data: Data(bytes[offset..<end])), to: [link])
             offset = end
         }
     }
 
-    private func unsubscribeOutput(for peerID: MCPeerID) {
-        guard let subscription = outputSubscriptions.removeValue(forKey: peerID) else { return }
+    private func unsubscribeOutput(forLinkID linkID: String) {
+        guard let subscription = outputSubscriptions.removeValue(forKey: linkID) else { return }
         if let store, let session = store.workspace.sessions.first(where: { $0.id == subscription.sessionID }) {
             store.runtime(for: session).removeRawObserver(subscription.token)
         }
@@ -442,27 +510,22 @@ final class RemoteControlServer: NSObject {
 
     /// Sends an event to peers, sealing it per-peer with that peer's verified key. Peers that have
     /// not finished pairing have no key, so `transmit` drops the send for them.
-    private func send(_ event: RemoteEvent, to peers: [MCPeerID]) {
-        guard let session, !peers.isEmpty, let payload = try? encoder.encode(event) else { return }
-        for peer in peers { transmit(payload: payload, to: peer, on: session) }
+    private func send(_ event: RemoteEvent, to targets: [RemoteLink]) {
+        guard !targets.isEmpty, let payload = try? encoder.encode(event) else { return }
+        for link in targets { transmit(payload: payload, to: link) }
     }
 
-    private func transmit(payload: Data, to peer: MCPeerID, on session: MCSession) {
+    private func transmit(payload: Data, to link: RemoteLink) {
         // Every application payload is sealed with the peer's verified session key. A peer with no
         // key has not finished pairing, so we simply drop the send for it.
-        guard let key = peerKeys[peer], let sealed = RemoteCrypto.seal(payload, with: key) else { return }
-        let body = sealed
-        guard let frame = try? encoder.encode(RemoteFrame.data(body)) else { return }
-        do {
-            try session.send(frame, toPeers: [peer], with: .reliable)
-        } catch {
-            lastErrorMessage = "Could not send remote update: \(error.localizedDescription)"
-        }
+        guard let key = peerKeys[link.linkID], let sealed = RemoteCrypto.seal(payload, with: key) else { return }
+        guard let frame = try? encoder.encode(RemoteFrame.data(sealed)) else { return }
+        link.send(frame)
     }
 
-    private func sendPairing(_ message: PairingMessage, to peer: MCPeerID) {
-        guard let session, let frame = try? encoder.encode(RemoteFrame.pairing(message)) else { return }
-        try? session.send(frame, toPeers: [peer], with: .reliable)
+    private func sendPairing(_ message: PairingMessage, to link: RemoteLink) {
+        guard let frame = try? encoder.encode(RemoteFrame.pairing(message)) else { return }
+        link.send(frame)
     }
 
     nonisolated private func hopToMain(_ operation: @escaping @MainActor () -> Void) {
@@ -472,6 +535,27 @@ final class RemoteControlServer: NSObject {
     }
 }
 
+/// MultipeerConnectivity adapter: presents one `MCPeerID` on an `MCSession` as a `RemoteLink`.
+@MainActor
+final class MCLink: RemoteLink {
+    let peerID: MCPeerID
+    private weak var session: MCSession?
+
+    init(peerID: MCPeerID, session: MCSession) {
+        self.peerID = peerID
+        self.session = session
+    }
+
+    var linkID: String { peerID.displayName }
+    var displayName: String { peerID.displayName }
+
+    func send(_ data: Data) {
+        try? session?.send(data, toPeers: [peerID], with: .reliable)
+    }
+
+    func close() {} // MCSession disconnect is global; handled by the server's stop().
+}
+
 extension RemoteControlServer: MCNearbyServiceAdvertiserDelegate {
     nonisolated func advertiser(
         _ advertiser: MCNearbyServiceAdvertiser,
@@ -479,6 +563,7 @@ extension RemoteControlServer: MCNearbyServiceAdvertiserDelegate {
         withContext context: Data?,
         invitationHandler: @escaping (Bool, MCSession?) -> Void
     ) {
+        let session = self.session
         invitationHandler(true, session)
     }
 
@@ -501,11 +586,19 @@ extension RemoteControlServer: MCSessionDelegate {
     ) {
         hopToMain { [weak self] in
             guard let self else { return }
-            connectedPeerNames = session.connectedPeers.map(\.displayName).sorted()
-            // The phone drives pairing by sending `.hello` once connected, so there is nothing to
-            // push here on `.connected` - we wait for the handshake.
-            if state == .notConnected {
-                cleanUp(peer: peerID)
+            switch state {
+            case .connected:
+                let link = mcLinks[peerID] ?? MCLink(peerID: peerID, session: session)
+                mcLinks[peerID] = link
+                linkConnected(link)
+            case .notConnected:
+                if let link = mcLinks.removeValue(forKey: peerID) {
+                    linkDisconnected(link)
+                }
+            case .connecting:
+                break
+            @unknown default:
+                break
             }
         }
     }
@@ -517,26 +610,13 @@ extension RemoteControlServer: MCSessionDelegate {
     ) {
         hopToMain { [weak self] in
             guard let self else { return }
-            guard let frame = try? decoder.decode(RemoteFrame.self, from: data) else {
-                lastErrorMessage = "Could not read remote frame."
-                return
-            }
-
-            switch frame {
-            case .pairing(let message):
-                handlePairing(message, from: peerID)
-
-            case .data(let body):
-                // Only sealed payloads are accepted; a peer with no verified key has not paired.
-                guard let key = peerKeys[peerID], let plaintext = RemoteCrypto.open(body, with: key) else {
-                    return
-                }
-                guard let command = try? decoder.decode(RemoteCommand.self, from: plaintext) else {
-                    send(.error("Could not read remote command."), to: [peerID])
-                    return
-                }
-                handle(command, from: peerID)
-            }
+            let link = mcLinks[peerID] ?? {
+                let fresh = MCLink(peerID: peerID, session: session)
+                mcLinks[peerID] = fresh
+                links[fresh.linkID] = fresh
+                return fresh
+            }()
+            receive(data, from: link)
         }
     }
 
