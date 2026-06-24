@@ -24,7 +24,7 @@ let iconSizes = [
 
 let projectRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let outputDirectory = projectRoot
-    .appendingPathComponent("AgenticTerminal")
+    .appendingPathComponent("ControlTower")
     .appendingPathComponent("Assets.xcassets")
     .appendingPathComponent("AppIcon.appiconset")
 

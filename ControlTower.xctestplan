@@ -1,0 +1,31 @@
+{
+  "configurations" : [
+    {
+      "id" : "A7C11D84-26B8-4E19-9F23-3F64666A7D3C",
+      "name" : "Unit Coverage",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : true
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:ControlTower.xcodeproj",
+        "identifier" : "7A2000082DFF000200000001",
+        "name" : "ControlTowerTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:ControlTower.xcodeproj",
+        "identifier" : "7A3000082DFF000300000001",
+        "name" : "ControlTowerUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

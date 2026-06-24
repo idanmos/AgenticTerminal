@@ -1,0 +1,683 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		53C13D54CF37FC6C8C6474D4 /* GhosttyKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5558F703FF0DD1B27E9056AE /* GhosttyKit.xcframework */; };
+		673126FBFF3E455E4C1C5EEE /* GhosttyEmbedRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59833035F0A47F3B558DA8FD /* GhosttyEmbedRuntime.swift */; };
+		7A2000022DFF000200000001 /* WorkspaceStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000012DFF000200000001 /* WorkspaceStoreTests.swift */; };
+		7A2000122DFF000400000001 /* TerminalProcessingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000112DFF000400000001 /* TerminalProcessingTests.swift */; };
+		7A2000142DFF000400000001 /* ModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000132DFF000400000001 /* ModelsTests.swift */; };
+		7A2000162DFF000600000001 /* EmbeddedTerminalViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000152DFF000600000001 /* EmbeddedTerminalViewTests.swift */; };
+		7A2000182DFF000700000001 /* TerminalRuntimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000172DFF000700000001 /* TerminalRuntimeTests.swift */; };
+		7A20001A2DFF000800000001 /* ContentViewRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000192DFF000800000001 /* ContentViewRenderTests.swift */; };
+		7A2000412DFF000900000001 /* RemoteCryptoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2000402DFF000900000001 /* RemoteCryptoTests.swift */; };
+		7A3000022DFF000300000001 /* ActiveSessionCloseUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */; };
+		7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000100000000000000001 /* RemoteControlProtocol.swift */; };
+		7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4000220000000000000001 /* RemoteWorkspaceStats.swift */; };
+		7B5000260000000000000001 /* RemoteCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B5000250000000000000001 /* RemoteCrypto.swift */; };
+		7B6000110000000000000001 /* PairingTrustStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6000100000000000000001 /* PairingTrustStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7A2000092DFF000200000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A1000002DFF000100000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A1000402DFF000100000001;
+			remoteInfo = ControlTower;
+		};
+		7A3000092DFF000300000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A1000002DFF000100000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A1000402DFF000100000001;
+			remoteInfo = ControlTower;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		5558F703FF0DD1B27E9056AE /* GhosttyKit.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = wrapper.xcframework; path = GhosttyKit.xcframework; sourceTree = "<group>"; };
+		59833035F0A47F3B558DA8FD /* GhosttyEmbedRuntime.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GhosttyEmbedRuntime.swift; sourceTree = "<group>"; };
+		7A1000172DFF000100000001 /* ControlTower.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ControlTower.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A1000A12DFF000500000001 /* ControlTower.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = ControlTower.xctestplan; sourceTree = "<group>"; };
+		7A2000012DFF000200000001 /* WorkspaceStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStoreTests.swift; sourceTree = "<group>"; };
+		7A2000032DFF000200000001 /* ControlTowerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ControlTowerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A2000112DFF000400000001 /* TerminalProcessingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalProcessingTests.swift; sourceTree = "<group>"; };
+		7A2000132DFF000400000001 /* ModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsTests.swift; sourceTree = "<group>"; };
+		7A2000152DFF000600000001 /* EmbeddedTerminalViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedTerminalViewTests.swift; sourceTree = "<group>"; };
+		7A2000172DFF000700000001 /* TerminalRuntimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalRuntimeTests.swift; sourceTree = "<group>"; };
+		7A2000192DFF000800000001 /* ContentViewRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViewRenderTests.swift; sourceTree = "<group>"; };
+		7A2000402DFF000900000001 /* RemoteCryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCryptoTests.swift; sourceTree = "<group>"; };
+		7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSessionCloseUITests.swift; sourceTree = "<group>"; };
+		7A3000032DFF000300000001 /* ControlTowerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ControlTowerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B4000100000000000000001 /* RemoteControlProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControlProtocol.swift; sourceTree = "<group>"; };
+		7B4000220000000000000001 /* RemoteWorkspaceStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteWorkspaceStats.swift; sourceTree = "<group>"; };
+		7B4000E00000000000000001 /* AgentActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivityAttributes.swift; sourceTree = "<group>"; };
+		7B4000E60000000000000001 /* ControlSignals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlSignals.swift; sourceTree = "<group>"; };
+		7B5000250000000000000001 /* RemoteCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCrypto.swift; sourceTree = "<group>"; };
+		7B6000100000000000000001 /* PairingTrustStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingTrustStore.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7B40001C0000000000000001 /* Exceptions for "ControlTower" folder in "ControlTower" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 7A1000402DFF000100000001 /* ControlTower */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		7A1000312DFF000100000001 /* ControlTower */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7B40001C0000000000000001 /* Exceptions for "ControlTower" folder in "ControlTower" target */,
+			);
+			path = ControlTower;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7A1000202DFF000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53C13D54CF37FC6C8C6474D4 /* GhosttyKit.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A2000062DFF000200000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A3000062DFF000300000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		62E0345D65E2731C04EAD922 /* Vendor */ = {
+			isa = PBXGroup;
+			children = (
+				5558F703FF0DD1B27E9056AE /* GhosttyKit.xcframework */,
+			);
+			name = Vendor;
+			path = Vendor;
+			sourceTree = "<group>";
+		};
+		7A1000302DFF000100000001 = {
+			isa = PBXGroup;
+			children = (
+				7A1000312DFF000100000001 /* ControlTower */,
+				7B4000210000000000000001 /* RemoteShared */,
+				7A2000042DFF000200000001 /* ControlTowerTests */,
+				7A3000042DFF000300000001 /* ControlTowerUITests */,
+				7A1000A12DFF000500000001 /* ControlTower.xctestplan */,
+				7A1000322DFF000100000001 /* Products */,
+				62E0345D65E2731C04EAD922 /* Vendor */,
+			);
+			sourceTree = "<group>";
+		};
+		7A1000322DFF000100000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7A1000172DFF000100000001 /* ControlTower.app */,
+				7A2000032DFF000200000001 /* ControlTowerTests.xctest */,
+				7A3000032DFF000300000001 /* ControlTowerUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7A2000042DFF000200000001 /* ControlTowerTests */ = {
+			isa = PBXGroup;
+			children = (
+				7A2000012DFF000200000001 /* WorkspaceStoreTests.swift */,
+				7A2000112DFF000400000001 /* TerminalProcessingTests.swift */,
+				7A2000132DFF000400000001 /* ModelsTests.swift */,
+				7A2000152DFF000600000001 /* EmbeddedTerminalViewTests.swift */,
+				7A2000172DFF000700000001 /* TerminalRuntimeTests.swift */,
+				7A2000192DFF000800000001 /* ContentViewRenderTests.swift */,
+				7A2000402DFF000900000001 /* RemoteCryptoTests.swift */,
+			);
+			path = ControlTowerTests;
+			sourceTree = "<group>";
+		};
+		7A3000042DFF000300000001 /* ControlTowerUITests */ = {
+			isa = PBXGroup;
+			children = (
+				7A3000012DFF000300000001 /* ActiveSessionCloseUITests.swift */,
+			);
+			path = ControlTowerUITests;
+			sourceTree = "<group>";
+		};
+		7B4000210000000000000001 /* RemoteShared */ = {
+			isa = PBXGroup;
+			children = (
+				7B4000100000000000000001 /* RemoteControlProtocol.swift */,
+				7B4000220000000000000001 /* RemoteWorkspaceStats.swift */,
+				7B5000250000000000000001 /* RemoteCrypto.swift */,
+				7B6000100000000000000001 /* PairingTrustStore.swift */,
+				7B4000E00000000000000001 /* AgentActivityAttributes.swift */,
+				7B4000E60000000000000001 /* ControlSignals.swift */,
+				59833035F0A47F3B558DA8FD /* GhosttyEmbedRuntime.swift */,
+			);
+			path = RemoteShared;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7A1000402DFF000100000001 /* ControlTower */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A1000702DFF000100000001 /* Build configuration list for PBXNativeTarget "ControlTower" */;
+			buildPhases = (
+				7A1000502DFF000100000001 /* Sources */,
+				7A1000202DFF000100000001 /* Frameworks */,
+				7A1000602DFF000100000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7A1000312DFF000100000001 /* ControlTower */,
+			);
+			name = ControlTower;
+			productName = ControlTower;
+			productReference = 7A1000172DFF000100000001 /* ControlTower.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7A2000082DFF000200000001 /* ControlTowerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A20000D2DFF000200000001 /* Build configuration list for PBXNativeTarget "ControlTowerTests" */;
+			buildPhases = (
+				7A2000052DFF000200000001 /* Sources */,
+				7A2000062DFF000200000001 /* Frameworks */,
+				7A2000072DFF000200000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A20000A2DFF000200000001 /* PBXTargetDependency */,
+			);
+			name = ControlTowerTests;
+			productName = ControlTowerTests;
+			productReference = 7A2000032DFF000200000001 /* ControlTowerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		7A3000082DFF000300000001 /* ControlTowerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A30000D2DFF000300000001 /* Build configuration list for PBXNativeTarget "ControlTowerUITests" */;
+			buildPhases = (
+				7A3000052DFF000300000001 /* Sources */,
+				7A3000062DFF000300000001 /* Frameworks */,
+				7A3000072DFF000300000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A30000A2DFF000300000001 /* PBXTargetDependency */,
+			);
+			name = ControlTowerUITests;
+			productName = ControlTowerUITests;
+			productReference = 7A3000032DFF000300000001 /* ControlTowerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7A1000002DFF000100000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2650;
+				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					7A1000402DFF000100000001 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+					7A2000082DFF000200000001 = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = 7A1000402DFF000100000001;
+					};
+					7A3000082DFF000300000001 = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = 7A1000402DFF000100000001;
+					};
+					7B4000300000000000000001 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+					7B5000300000000000000001 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+					7D0000300000000000000001 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+				};
+			};
+			buildConfigurationList = 7A1000802DFF000100000001 /* Build configuration list for PBXProject "ControlTower" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7A1000302DFF000100000001;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7A1000322DFF000100000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7A1000402DFF000100000001 /* ControlTower */,
+				7A2000082DFF000200000001 /* ControlTowerTests */,
+				7A3000082DFF000300000001 /* ControlTowerUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7A1000602DFF000100000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A2000072DFF000200000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A3000072DFF000300000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7A1000502DFF000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B4000110000000000000001 /* RemoteControlProtocol.swift in Sources */,
+				7B4000230000000000000001 /* RemoteWorkspaceStats.swift in Sources */,
+				7B5000260000000000000001 /* RemoteCrypto.swift in Sources */,
+				7B6000110000000000000001 /* PairingTrustStore.swift in Sources */,
+				673126FBFF3E455E4C1C5EEE /* GhosttyEmbedRuntime.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A2000052DFF000200000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A2000022DFF000200000001 /* WorkspaceStoreTests.swift in Sources */,
+				7A2000412DFF000900000001 /* RemoteCryptoTests.swift in Sources */,
+				7A2000122DFF000400000001 /* TerminalProcessingTests.swift in Sources */,
+				7A2000142DFF000400000001 /* ModelsTests.swift in Sources */,
+				7A2000162DFF000600000001 /* EmbeddedTerminalViewTests.swift in Sources */,
+				7A2000182DFF000700000001 /* TerminalRuntimeTests.swift in Sources */,
+				7A20001A2DFF000800000001 /* ContentViewRenderTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A3000052DFF000300000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A3000022DFF000300000001 /* ActiveSessionCloseUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7A20000A2DFF000200000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A1000402DFF000100000001 /* ControlTower */;
+			targetProxy = 7A2000092DFF000200000001 /* PBXContainerItemProxy */;
+		};
+		7A30000A2DFF000300000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A1000402DFF000100000001 /* ControlTower */;
+			targetProxy = 7A3000092DFF000300000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		7A1000902DFF000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+			};
+			name = Debug;
+		};
+		7A1000912DFF000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+			};
+			name = Release;
+		};
+		7A1000922DFF000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ControlTower/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-framework",
+					Carbon,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.ControlTower;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		7A1000932DFF000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3N3LX399B;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ControlTower/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-framework",
+					Carbon,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.ControlTower;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		7A20000B2DFF000200000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.ControlTowerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ControlTower.app/Contents/MacOS/ControlTower";
+				TEST_TARGET_NAME = ControlTower;
+			};
+			name = Debug;
+		};
+		7A20000C2DFF000200000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.ControlTowerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ControlTower.app/Contents/MacOS/ControlTower";
+				TEST_TARGET_NAME = ControlTower;
+			};
+			name = Release;
+		};
+		7A30000B2DFF000300000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.ControlTowerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TEST_TARGET_NAME = ControlTower;
+			};
+			name = Debug;
+		};
+		7A30000C2DFF000300000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = N3N3LX399B;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idanmoshe.ControlTowerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TEST_TARGET_NAME = ControlTower;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7A1000702DFF000100000001 /* Build configuration list for PBXNativeTarget "ControlTower" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A1000922DFF000100000001 /* Debug */,
+				7A1000932DFF000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A1000802DFF000100000001 /* Build configuration list for PBXProject "ControlTower" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A1000902DFF000100000001 /* Debug */,
+				7A1000912DFF000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A20000D2DFF000200000001 /* Build configuration list for PBXNativeTarget "ControlTowerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A20000B2DFF000200000001 /* Debug */,
+				7A20000C2DFF000200000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A30000D2DFF000300000001 /* Build configuration list for PBXNativeTarget "ControlTowerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A30000B2DFF000300000001 /* Debug */,
+				7A30000C2DFF000300000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7A1000002DFF000100000001 /* Project object */;
+}
