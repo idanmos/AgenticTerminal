@@ -16,11 +16,15 @@ protocol RemoteLink: AnyObject {
 }
 
 /// Cross-platform LAN transport for the Mac server. Listens on TCP, advertises a Bonjour service
-/// (`_agentic-remote-tcp._tcp`), and carries the SAME `RemoteFrame` JSON as MultipeerConnectivity,
+/// (`_agentic-lan._tcp`), and carries the SAME `RemoteFrame` JSON as MultipeerConnectivity,
 /// framed with a 4-byte big-endian length prefix (TCP is a stream, so frames need delimiting).
+///
+/// Service name `agentic-lan` is 11 chars, within RFC 6335's 15-char limit (the old
+/// `agentic-remote-tcp` was 18 and non-conformant). Distinct from the Multipeer
+/// `_agentic-remote._tcp` so the two transports never collide on the wire.
 @MainActor
 final class LANServerTransport {
-    static let serviceType = "_agentic-remote-tcp._tcp"
+    static let serviceType = "_agentic-lan._tcp"
 
     var onConnect: ((RemoteLink) -> Void)?
     var onDisconnect: ((RemoteLink) -> Void)?
