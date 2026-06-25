@@ -34,7 +34,11 @@ final class LANServerTransport {
         stop()
         do {
             let params = NWParameters.tcp
-            params.includePeerToPeer = true
+            // Plain Wi-Fi/Ethernet LAN discovery only. `includePeerToPeer = true` would bring up
+            // AWDL peer-to-peer links (must be set on BOTH ends, and manual-IP connections won't
+            // cross the boundary) - useless for an Android TCP client and a source of extra Local
+            // Network prompts and power cost. Apple recommends the default (false) for LAN. (TN3179)
+            params.includePeerToPeer = false
             let listener = try NWListener(using: params)
             listener.service = NWListener.Service(
                 name: serviceName,

@@ -30,8 +30,13 @@
 	<string>Control Tower uses Apple Events to open sessions in the built-in macOS Terminal app.</string>
 	<key>NSBonjourServices</key>
 	<array>
+		<!-- MultipeerConnectivity (native iOS client) advertises/browses both _tcp and _udp. -->
 		<string>_agentic-remote._tcp</string>
 		<string>_agentic-remote._udp</string>
+		<!-- Cross-platform LAN transport (Android client) advertised by LANServerTransport's
+		     NWListener. macOS 15 Local Network Privacy (TN3179) requires every Bonjour service
+		     type we register or browse to be listed here, or the advertisement is silently blocked. -->
+		<string>_agentic-remote-tcp._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Control Tower uses your local network to connect to your paired mobile remote.</string>
