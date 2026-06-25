@@ -1,4 +1,4 @@
-# Agentic Terminal - Engineering Audit, Research & Execution Plan
+# Control Tower - Engineering Audit, Research & Execution Plan
 
 Compiled 2026-06-19. Synthesizes four parallel investigations: (1) a verified code audit (57
 findings, adversarially re-checked), (2) a broad competitive/landscape sweep, (3) an Apple

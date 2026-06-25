@@ -1,4 +1,4 @@
-# Agentic Terminal - Roadmap & Competitive Research
+# Control Tower - Roadmap & Competitive Research
 
 Compiled: 2026-06-17. Synthesizes six web-research sweeps (general product space, GitHub,
 Reddit/HN, YouTube/blogs, mobile/watch clients, launch-sites/communities, agent-framework &

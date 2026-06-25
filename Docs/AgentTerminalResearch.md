@@ -1,10 +1,10 @@
-# Agentic Terminal Research
+# Control Tower Research
 
 Last updated: 2026-06-15
 
 ## Current App Position
 
-Agentic Terminal already covers the basics that show up repeatedly in agent-terminal products:
+Control Tower already covers the basics that show up repeatedly in agent-terminal products:
 
 - Native macOS multi-session shell surface.
 - Claude Code, Codex, Gemini, OpenCode, Aider, Goose, Amp, Antigravity, terminal, and custom command launchers.
