@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var destination: AppDestination = .control
     @State private var isCommandPalettePresented = false
     @State private var isStatsPresented = false
+    @State private var isPairingDetailsPresented = false
     @State private var remoteControlServer = RemoteControlServer()
 
     var body: some View {
@@ -28,6 +29,12 @@ struct ContentView: View {
             RemoteStatsView(
                 stats: RemoteWorkspaceStats(snapshot: RemoteWorkspaceSnapshot(store: store)),
                 onClose: { isStatsPresented = false }
+            )
+        }
+        .sheet(isPresented: $isPairingDetailsPresented) {
+            PairingDetailsView(
+                server: remoteControlServer,
+                onClose: { isPairingDetailsPresented = false }
             )
         }
         .sheet(item: Binding(
@@ -109,6 +116,13 @@ struct ContentView: View {
             } label: {
                 Label("Statistics", systemImage: "chart.bar.xaxis")
             }
+
+            Button {
+                isPairingDetailsPresented = true
+            } label: {
+                Label("Pairing Details", systemImage: "antenna.radiowaves.left.and.right")
+            }
+            .help("Show Mac IP and LAN port for Android and Wear pairing")
 
             Button {
                 openSettings()

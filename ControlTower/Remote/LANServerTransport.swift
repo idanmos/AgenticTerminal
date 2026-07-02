@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import os
 
 /// One connected remote peer, independent of HOW it is connected. `RemoteControlServer` keeps all
 /// pairing/authorization state keyed by `linkID` and sends through `send`, so the exact same
@@ -24,12 +25,18 @@ protocol RemoteLink: AnyObject {
 /// `_agentic-remote._tcp` so the two transports never collide on the wire.
 @MainActor
 final class LANServerTransport {
-    static let serviceType = "_agentic-lan._tcp"
+    // nonisolated so the @Sendable listener handlers (which run off the main actor) can log.
+    nonisolated static let log = Logger(subsystem: "com.idanmoshe.ControlTower", category: "LANServer")
 
     var onConnect: ((RemoteLink) -> Void)?
     var onDisconnect: ((RemoteLink) -> Void)?
     var onFrame: ((Data, RemoteLink) -> Void)?
     var onError: ((String) -> Void)?
+    /// Called once the TCP socket is bound, with the OS-assigned port. `RemoteControlServer`
+    /// advertises this port in the MultipeerConnectivity TXT record so Android can find and reach
+    /// the LAN listener WITHOUT a direct Bonjour registration (which macOS 15+/26 denies for a
+    /// dev-signed app - see the discovery note below).
+    var onReady: ((UInt16) -> Void)?
 
     private var listener: NWListener?
     private var links: [ObjectIdentifier: TCPLink] = [:]
@@ -38,29 +45,38 @@ final class LANServerTransport {
         stop()
         do {
             let params = NWParameters.tcp
-            // Plain Wi-Fi/Ethernet LAN discovery only. `includePeerToPeer = true` would bring up
-            // AWDL peer-to-peer links (must be set on BOTH ends, and manual-IP connections won't
-            // cross the boundary) - useless for an Android TCP client and a source of extra Local
-            // Network prompts and power cost. Apple recommends the default (false) for LAN. (TN3179)
+            // Plain Wi-Fi/Ethernet LAN only; no AWDL peer-to-peer (it would need matching config on
+            // both ends and doesn't help an Android TCP client).
             params.includePeerToPeer = false
             let listener = try NWListener(using: params)
-            listener.service = NWListener.Service(
-                name: serviceName,
-                type: Self.serviceType
-            )
+            // We deliberately do NOT set `listener.service`. On macOS 15+/26 a direct Bonjour
+            // registration (NWListener.service or NetService) by this dev-signed app is denied
+            // (-65555 NoAuth / -72008), while MultipeerConnectivity advertises fine. So this socket
+            // only ACCEPTS TCP; the Mac publishes its port via the MC TXT record (`onReady`).
+            Self.log.notice("Starting LAN listener for \(serviceName, privacy: .public)")
             listener.newConnectionHandler = { [weak self] connection in
                 MainActor.assumeIsolated { self?.accept(connection) }
             }
             listener.stateUpdateHandler = { [weak self] state in
                 MainActor.assumeIsolated {
-                    if case .failed(let error) = state {
+                    Self.log.notice("LAN listener state: \(String(describing: state), privacy: .public)")
+                    switch state {
+                    case .ready:
+                        if let port = self?.listener?.port?.rawValue {
+                            Self.log.notice("LAN listener ready on port \(port)")
+                            self?.onReady?(port)
+                        }
+                    case .failed(let error):
                         self?.onError?("LAN listener failed: \(error.localizedDescription)")
+                    default:
+                        break
                     }
                 }
             }
             self.listener = listener
             listener.start(queue: .main)
         } catch {
+            Self.log.error("Could not start LAN listener: \(error.localizedDescription, privacy: .public)")
             onError?("Could not start LAN listener: \(error.localizedDescription)")
         }
     }

@@ -11,6 +11,13 @@ final class RemoteControlServer: NSObject {
     private(set) var isRunning = false
     private(set) var connectedPeerNames: [String] = []
     private(set) var lastErrorMessage: String?
+    private(set) var lanPort: UInt16?
+    var lanAddress: String? { Self.localIPv4() }
+    var lanEndpoint: String? {
+        guard let lanAddress, let lanPort else { return nil }
+        return "\(lanAddress):\(lanPort)"
+    }
+    var displayName: String { hostDisplayName }
 
     /// The fresh code currently being shown to pair a new device. Drives the Mac's pairing popup;
     /// nil when no device is mid-pairing. Apple-style: one code per pairing, shown then discarded.
@@ -89,13 +96,48 @@ final class RemoteControlServer: NSObject {
 
     func start() {
         guard !isRunning else { return }
+        // The LAN listener binds first; once it has a port we start MultipeerConnectivity and embed
+        // that port in the MC TXT record (see `startMultipeer`). The MC service is the ONE Bonjour
+        // record that publishes on macOS 15+/26 for a dev-signed app, so it carries the LAN port for
+        // cross-platform (Android) clients while still serving the native iOS MC path.
+        startLAN()
+        isRunning = true
+        lastErrorMessage = nil
+    }
 
+    /// Cross-platform LAN listener, carrying the same `RemoteFrame` protocol for non-Apple clients
+    /// (Android). Advertising happens via the MC TXT record once the socket is bound.
+    private func startLAN() {
+        lan.onConnect = { [weak self] link in self?.linkConnected(link) }
+        lan.onDisconnect = { [weak self] link in self?.linkDisconnected(link) }
+        lan.onFrame = { [weak self] data, link in self?.receive(data, from: link) }
+        lan.onError = { [weak self] message in self?.lastErrorMessage = message }
+        lan.onReady = { [weak self] port in
+            self?.lanPort = port
+            self?.startMultipeer(lanPort: port)
+        }
+        lan.start(serviceName: hostDisplayName)
+    }
+
+    /// Start the MultipeerConnectivity advertiser, embedding the LAN TCP `port` (and the Mac's name)
+    /// in the Bonjour TXT record. iOS clients use MC directly; Android reads the TXT `lan` port and
+    /// opens a plain TCP connection to the LAN listener.
+    private func startMultipeer(lanPort: UInt16) {
+        guard advertiser == nil else { return }
         let displayName = "\(RemoteControlProtocol.macPeerPrefix) \(hostDisplayName)"
         let peerID = MCPeerID(displayName: displayName)
         let session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
+        // The MC service's own SRV hostname only resolves to IPv6/link-local addresses, so we also
+        // publish the Mac's LAN IPv4 directly in `ip` - Android dials `ip:lan` straight away.
+        var info: [String: String] = [
+            "app": "ControlTower",
+            "lan": String(lanPort),
+            "name": hostDisplayName,
+        ]
+        if let ip = Self.localIPv4() { info["ip"] = ip }
         let advertiser = MCNearbyServiceAdvertiser(
             peer: peerID,
-            discoveryInfo: ["app": "ControlTower"],
+            discoveryInfo: info,
             serviceType: RemoteControlProtocol.serviceType
         )
 
@@ -106,21 +148,31 @@ final class RemoteControlServer: NSObject {
         self.session = session
         self.advertiser = advertiser
         advertiser.startAdvertisingPeer()
-
-        startLAN()
-
-        isRunning = true
-        lastErrorMessage = nil
     }
 
-    /// Cross-platform LAN listener, carrying the same `RemoteFrame` protocol for non-Apple clients
-    /// (Android). The native iOS app keeps using MultipeerConnectivity above.
-    private func startLAN() {
-        lan.onConnect = { [weak self] link in self?.linkConnected(link) }
-        lan.onDisconnect = { [weak self] link in self?.linkDisconnected(link) }
-        lan.onFrame = { [weak self] data, link in self?.receive(data, from: link) }
-        lan.onError = { [weak self] message in self?.lastErrorMessage = message }
-        lan.start(serviceName: hostDisplayName)
+    /// The Mac's primary LAN IPv4 (e.g. 192.168.x.x), preferring `en0`. Used so the phone can dial
+    /// the LAN listener directly instead of resolving the MC SRV hostname (which only exposes IPv6).
+    nonisolated static func localIPv4() -> String? {
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }
+        defer { freeifaddrs(ifaddr) }
+        var fallback: String?
+        for ptr in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let flags = Int32(ptr.pointee.ifa_flags)
+            guard let addr = ptr.pointee.ifa_addr,
+                  addr.pointee.sa_family == UInt8(AF_INET),
+                  (flags & (IFF_UP | IFF_RUNNING)) == (IFF_UP | IFF_RUNNING),
+                  (flags & IFF_LOOPBACK) == 0 else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(addr, socklen_t(addr.pointee.sa_len),
+                              &host, socklen_t(host.count),
+                              nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let ip = String(cString: host)
+            let name = String(cString: ptr.pointee.ifa_name)
+            if name == "en0" { return ip }   // primary Wi-Fi/Ethernet wins outright
+            fallback = fallback ?? ip
+        }
+        return fallback
     }
 
     func stop() {
@@ -131,6 +183,7 @@ final class RemoteControlServer: NSObject {
         advertiser = nil
         session = nil
         peerID = nil
+        lanPort = nil
         links.removeAll()
         mcLinks.removeAll()
         peerKeys.removeAll()
