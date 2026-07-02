@@ -2,11 +2,13 @@ import Foundation
 import CryptoKit
 @preconcurrency import MultipeerConnectivity
 import Observation
+import os
 
 @MainActor
 @Observable
 final class RemoteControlServer: NSObject {
     static let forgetTrustedDeviceNotification = Notification.Name("AgenticTerminalForgetTrustedDevice")
+    nonisolated private static let log = Logger(subsystem: "com.idanmoshe.ControlTower", category: "RemoteControl")
 
     private(set) var isRunning = false
     private(set) var connectedPeerNames: [String] = []
@@ -262,6 +264,7 @@ final class RemoteControlServer: NSObject {
                 send(.error("Could not read remote command."), to: [link])
                 return
             }
+            Self.log.notice("Received remote command from \(link.displayName, privacy: .public): \(String(describing: command), privacy: .public)")
             handle(command, from: link)
         }
     }

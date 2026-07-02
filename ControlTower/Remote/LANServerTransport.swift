@@ -27,6 +27,7 @@ protocol RemoteLink: AnyObject {
 final class LANServerTransport {
     // nonisolated so the @Sendable listener handlers (which run off the main actor) can log.
     nonisolated static let log = Logger(subsystem: "com.idanmoshe.ControlTower", category: "LANServer")
+    private static let preferredPort = NWEndpoint.Port(rawValue: 59680)!
 
     var onConnect: ((RemoteLink) -> Void)?
     var onDisconnect: ((RemoteLink) -> Void)?
@@ -43,17 +44,22 @@ final class LANServerTransport {
 
     func start(serviceName: String) {
         stop()
+        if startListener(serviceName: serviceName, port: Self.preferredPort) { return }
+        _ = startListener(serviceName: serviceName, port: nil)
+    }
+
+    private func startListener(serviceName: String, port: NWEndpoint.Port?) -> Bool {
         do {
             let params = NWParameters.tcp
             // Plain Wi-Fi/Ethernet LAN only; no AWDL peer-to-peer (it would need matching config on
             // both ends and doesn't help an Android TCP client).
             params.includePeerToPeer = false
-            let listener = try NWListener(using: params)
+            let listener = try port.map { try NWListener(using: params, on: $0) } ?? NWListener(using: params)
             // We deliberately do NOT set `listener.service`. On macOS 15+/26 a direct Bonjour
             // registration (NWListener.service or NetService) by this dev-signed app is denied
             // (-65555 NoAuth / -72008), while MultipeerConnectivity advertises fine. So this socket
             // only ACCEPTS TCP; the Mac publishes its port via the MC TXT record (`onReady`).
-            Self.log.notice("Starting LAN listener for \(serviceName, privacy: .public)")
+            Self.log.notice("Starting LAN listener for \(serviceName, privacy: .public) on \(port?.debugDescription ?? "dynamic", privacy: .public)")
             listener.newConnectionHandler = { [weak self] connection in
                 MainActor.assumeIsolated { self?.accept(connection) }
             }
@@ -75,9 +81,13 @@ final class LANServerTransport {
             }
             self.listener = listener
             listener.start(queue: .main)
+            return true
         } catch {
             Self.log.error("Could not start LAN listener: \(error.localizedDescription, privacy: .public)")
-            onError?("Could not start LAN listener: \(error.localizedDescription)")
+            if port == nil {
+                onError?("Could not start LAN listener: \(error.localizedDescription)")
+            }
+            return false
         }
     }
 
