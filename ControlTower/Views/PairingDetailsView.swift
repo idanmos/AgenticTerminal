@@ -61,6 +61,23 @@ struct PairingDetailsView: View {
                 }
             }
 
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Trusted Pairings")
+                    .font(.headline)
+
+                HStack {
+                    Text("\(server.trustedDevices.count) remembered")
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    Button("Forget All", role: .destructive) {
+                        server.forgetAllTrustedDevices()
+                    }
+                    .disabled(server.trustedDevices.isEmpty)
+                }
+            }
+
             if let error = server.lastErrorMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)

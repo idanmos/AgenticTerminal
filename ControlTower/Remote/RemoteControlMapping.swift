@@ -35,11 +35,23 @@ extension RemoteWorkspaceSnapshot {
     @MainActor
     init(store: WorkspaceStore) {
         self.init(
-            name: store.workspace.name,
+            name: store.workspace.name.controlTowerDisplayName,
             rootPath: store.workspace.rootPath.path,
             sessions: store.workspace.sessions.map(RemoteSessionSnapshot.init),
             selectedSessionID: store.selectedSessionID,
             canReopenClosedSession: store.canReopenClosedSession
         )
+    }
+}
+
+private extension String {
+    var controlTowerDisplayName: String {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Control Tower" }
+        if trimmed.localizedCaseInsensitiveContains("Agentic Terminal") ||
+            trimmed.localizedCaseInsensitiveContains("AgenticTerminal") {
+            return "Control Tower"
+        }
+        return trimmed
     }
 }

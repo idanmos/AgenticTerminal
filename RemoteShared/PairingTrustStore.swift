@@ -56,6 +56,13 @@ struct PairingTrustStore {
         defaults.set(names, forKey: namesKey)
     }
 
+    func forgetAll() {
+        for device in trustedDevices {
+            PairingKeychain.delete(service: service, account: device.id)
+        }
+        defaults.set([String: String](), forKey: namesKey)
+    }
+
     /// Trusted devices as `(id, name)` pairs, sorted by name for stable display. The Keychain is
     /// the source of truth for which devices are trusted; names are joined in for display.
     var trustedDevices: [(id: String, name: String)] {

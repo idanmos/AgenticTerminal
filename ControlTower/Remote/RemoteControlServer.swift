@@ -226,6 +226,16 @@ final class RemoteControlServer: NSObject {
         }
     }
 
+    func forgetAllTrustedDevices() {
+        trustStore.forgetAll()
+        for linkID in Array(peerKeys.keys) {
+            unsubscribeOutput(forLinkID: linkID)
+            peerKeys[linkID] = nil
+            authorizedPeers.remove(linkID)
+            pendingPeers[linkID] = nil
+        }
+    }
+
     // MARK: - Link lifecycle (transport-agnostic)
 
     private func linkConnected(_ link: RemoteLink) {
